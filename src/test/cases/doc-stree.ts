@@ -77,6 +77,27 @@ const cases: { name: string; actual: () => string; expected: string }[] = [
 				+ '"io.oz.sdoc.puck.PuckNode Text"],"type":"io.oz.sdoc.puck.PuckNode","template":"pm-0"}',
 	},
 	{
+		name: 'story-config: the page\'s and blocks\' other props packed into style (fromPuck) and back (toPuck)',
+		actual: () => {
+			const page = fromPuck({
+				root: { props: { title: 'Dark', bg: '#101010', fg: '#eeeeee' } },
+				content: [
+					{ type: 'Spacer', props: { id: 'Spacer-1', height: 96 } },
+					{ type: 'SplitFeature', props: { id: 'SplitFeature-1', title: 'Shaders', side: 'right' } },
+					{ type: 'Text', props: { id: 'Text-1', content: 'no style' } },
+				],
+			});
+			const back = toPuck(page);
+			return json({ page: { style: page.style, bg: (page as any).bg },
+				blocks: page.children!.map((b) => b.style ?? null),
+				root: back.root.props, block0: back.content[0].props, block1: back.content[1].props });
+		},
+		expected: '{"page":{"style":"{\\"bg\\":\\"#101010\\",\\"fg\\":\\"#eeeeee\\"}"},'
+				+ '"blocks":["{\\"height\\":96}","{\\"side\\":\\"right\\"}",null],'
+				+ '"root":{"id":"root","title":"Dark","bg":"#101010","fg":"#eeeeee"},'
+				+ '"block0":{"id":"Spacer-1","height":96},"block1":{"id":"SplitFeature-1","title":"Shaders","side":"right"}}',
+	},
+	{
 		name: 'doc-stree: u/tree request, as doctree.jserv reads it',
 		actual: () => {
 			const r = JSON.parse(JSON.stringify(new DoctreeReq('/sdoc', DoctreeReq.A.modify, { docId: 'd', mod: TreeModify.indent('p3') })));

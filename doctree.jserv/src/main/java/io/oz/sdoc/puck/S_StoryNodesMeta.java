@@ -30,6 +30,8 @@ public class S_StoryNodesMeta extends SemanticTableMeta {
 	public final String media;
 	/** Anson json of AnTreeNode[] */
 	public final String items;
+	/** {@link PuckNode#style}, json of the block's other props, e.g. {"bg": "#202020", "height": 48} */
+	public final String style;
 
 	/** the blocks of a story in order; committed after {@link #ddlSqlite} */
 	public final String ddlIndex;
@@ -49,6 +51,7 @@ public class S_StoryNodesMeta extends SemanticTableMeta {
 		layout   = "layout";
 		media    = "media";
 		items    = "items";
+		style    = "style";
 
 		ddlSqlite = "CREATE TABLE if not exists " + tbl + " (\n"
 			+ "  " + pk       + " varchar(48) NOT NULL, -- auto key\n"
@@ -63,6 +66,7 @@ public class S_StoryNodesMeta extends SemanticTableMeta {
 			+ "  " + layout   + " varchar(16),\n"
 			+ "  " + media    + " text,                 -- Hero: AnTreeNode, Anson json\n"
 			+ "  " + items    + " text,                 -- Gallery: AnTreeNode[], Anson json\n"
+			+ "  " + style    + " text,                 -- json of the block's other props\n" // IGNORE-PICKING-0.8.3 s_storynodes.style -- new column, null by the DDL: an earlier block has no other props
 			+ "  PRIMARY KEY (" + pk + ")\n"
 			+ ");";
 

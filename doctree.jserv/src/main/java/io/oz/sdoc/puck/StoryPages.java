@@ -93,10 +93,11 @@ public class StoryPages {
 		return rs.next() ? story(rs) : null;
 	}
 
-	/** Headers of all stories. */
+	/** Headers of all stories, the latest saved first (then the latest created, by the auto key). */
 	public ArrayList<SDocRef> stories() throws TransException, SQLException {
 		return stories((AnResultset) st.select(storym.tbl)
-				.orderby(storym.pk)
+				.orderby(storym.savedAt, "desc")
+				.orderby(storym.pk, "desc")
 				.rs(st.instancontxt(conn, robot))
 				.rs(0));
 	}
@@ -147,6 +148,7 @@ public class StoryPages {
 		page.subtitle = d.subtitle;
 		page.template = d.template;
 		page.refs = DAHelper.getValstr(st, conn, storym, storym.refs, storym.pk, storyId);
+		page.style = DAHelper.getValstr(st, conn, storym, storym.style, storym.pk, storyId);
 		page.children = new ArrayList<PuckNode>();
 
 		AnResultset rs = (AnResultset) st.select(nodem.tbl)
@@ -162,6 +164,7 @@ public class StoryPages {
 			b.layout   = rs.getString(nodem.layout);
 			b.media    = media(rs.getString(nodem.media));
 			b.items    = items(rs.getString(nodem.items));
+			b.style    = rs.getString(nodem.style);
 			page.children.add(b);
 		}
 		return page;
@@ -187,9 +190,11 @@ public class StoryPages {
 				.nv(storym.subtitle, page.subtitle)
 				.nv(storym.template, page.template)
 				.nv(storym.refs, page.refs)
+				.nv(storym.style, page.style)
 				.nv(storym.viewer, viewer)
 				.nv(storym.creator, usr.uid())
 				.nv(storym.dirty, 1)
+				.nv(storym.savedAt, Funcall.now())
 				.post(blocks(null, page, usr))
 				.ins(st.instancontxt(conn, usr));
 			// the blocks refer to the story's id as resulved in the same transaction
@@ -204,7 +209,9 @@ public class StoryPages {
 			.nv(storym.subtitle, page.subtitle)
 			.nv(storym.template, page.template)
 			.nv(storym.refs, page.refs)
+			.nv(storym.style, page.style)
 			.nv(storym.dirty, 1)
+			.nv(storym.savedAt, Funcall.now())
 			.whereEq(storym.pk, storyId)
 			.post(st.delete(nodem.tbl, usr)
 					.whereEq(nodem.storyId, storyId))
@@ -237,7 +244,8 @@ public class StoryPages {
 			 .nv(nodem.content, b.content)
 			 .nv(nodem.layout, b.layout)
 			 .nv(nodem.media, b.media == null ? null : b.media.toBlock())
-			 .nv(nodem.items, json(b.items));
+			 .nv(nodem.items, json(b.items))
+			 .nv(nodem.style, b.style);
 			ins.add(i);
 		}
 		return ins;

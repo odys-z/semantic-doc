@@ -24,6 +24,9 @@ public class PuckNode extends Anson {
 		public static final String hero = "Hero";
 		public static final String text = "Text";
 		public static final String gallery = "Gallery";
+		public static final String heroCarousel = "HeroCarousel";
+		public static final String splitFeature = "SplitFeature";
+		public static final String spacer = "Spacer";
 	}
 
 	/** see {@link Type} */
@@ -47,6 +50,13 @@ public class PuckNode extends Anson {
 	 * s_stories.refs ({@link S_StoriesMeta#refs}); maintained by the editor, passed through here.
 	 */
 	public String refs;
+
+	/**
+	 * Json of the node's other props, kept as they are, e.g. {"bg": "#202020", "side": "right"}:
+	 * s_stories.style of the page, s_storynodes.style of a block; packed and unpacked by the editor
+	 * (story-config.tsx, fromPuck() / toPuck()).
+	 */
+	public String style;
 
 	/** Hero: the album node dropped (a media) */
 	public AnTreeNode media;

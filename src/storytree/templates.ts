@@ -16,6 +16,9 @@ export class PuckNode extends Anson {
 		hero: 'Hero',
 		text: 'Text',
 		gallery: 'Gallery',
+		heroCarousel: 'HeroCarousel',
+		splitFeature: 'SplitFeature',
+		spacer: 'Spacer',
 	} as const;
 
 	/** see {@link PuckNode.Type} */
@@ -34,9 +37,29 @@ export class PuckNode extends Anson {
 	/** Gallery */
 	layout?: string;
 
-	/** Hero: the album node dropped (a media) */
+	/**
+	 * Json of the node's other props, the editor's styleKeys (story-config.tsx): s_stories.style of
+	 * the page, s_storynodes.style of a block. The fields below are those props as Puck has them,
+	 * unpacked by toPuck(), packed by fromPuck(); a template may give them as they are.
+	 */
+	style?: string;
+
+	/** page: the page's background and text color, css colors (story-config.tsx root) */
+	bg?: string;
+	/** page */
+	fg?: string;
+	/** SplitFeature: the media's side, 'left' (default) or 'right' */
+	side?: string;
+	/** Spacer: px */
+	height?: number;
+	/** HeroCarousel */
+	autoPlay?: boolean;
+	/** HeroCarousel: ms */
+	interval?: number;
+
+	/** Hero, SplitFeature: the album node dropped (a media) */
 	media?: AnTreeNode;
-	/** Gallery: the album nodes dropped, a folder's children */
+	/** Gallery, HeroCarousel: the album nodes dropped, a folder's children */
 	items?: AnTreeNode[];
 
 	/**

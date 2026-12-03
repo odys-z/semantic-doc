@@ -79,3 +79,55 @@
 .an-hero-slide img, .an-hero-slide video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .an-hero-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 1em 2em; pointer-events: none; }
 .an-hero-text * { pointer-events: auto; }   /* Puck's inline editing still gets clicks */
+
+/* the page (story-config.tsx root): its colors, as set in the page's fields */
+.sdoc-story-page {
+	min-height: 100vh;
+}
+
+/* SplitFeature: media | text, or text | media; stacked, the media first, on a narrow screen */
+.sdoc-story-split {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1.5em;
+	align-items: center;
+	padding: 1em;
+}
+
+.sdoc-story-split-right .sdoc-story-split-media {
+	order: 2;
+}
+
+.sdoc-story-split-media img,
+.sdoc-story-split-media video {
+	display: block;
+	width: 100%;
+	object-fit: cover;
+}
+
+@media (max-width: 600px) {
+	.sdoc-story-split {
+		grid-template-columns: 1fr;
+	}
+	.sdoc-story-split-right .sdoc-story-split-media {
+		order: 0;
+	}
+}
+
+/* Spacer: transparent; dashed, with its height, only while editing */
+.sdoc-story-spacer-editing {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	outline: 1px dashed #bbb;
+	outline-offset: -1px;
+	color: #999;
+	font-size: 12px;
+}
+
+.sdoc-story-split-media audio,
+.an-hero-slide audio {
+	display: block;
+	width: 100%;
+	margin: 2em 0;
+}

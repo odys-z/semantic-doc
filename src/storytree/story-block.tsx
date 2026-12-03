@@ -18,7 +18,9 @@
  * @since 0.1.8
  */
 import React from 'react';
-import type { CustomField } from '@puckeditor/core';
+import { FieldLabel, type CustomField } from '@puckeditor/core';
+import type { AnTreeNode } from '@anclient/semantier';
+import { regex } from '@anclient/anreact';
 
 /** The props every story block has. */
 export type StoryBlockProps = {
@@ -26,11 +28,13 @@ export type StoryBlockProps = {
 	bg?: string;
 };
 
-/** A color input, Puck's custom field. */
+/** A color input, Puck's custom field, with its label (Puck doesn't label custom fields). */
 export const colorField = (label: string): CustomField<string | undefined> => ({
 	type: 'custom', label,
 	render: ({ value, onChange }) =>
-		<input type='color' value={value ?? '#ffffff'} onChange={(e) => onChange(e.target.value)} />,
+		<FieldLabel label={label}>
+			<input type='color' value={value ?? '#ffffff'} onChange={(e) => onChange(e.target.value)} />
+		</FieldLabel>,
 });
 
 /** The fields of {@link StoryBlockProps}, spread into each block's fields. */
@@ -42,3 +46,13 @@ export const blockFields = {
 export const blockStyle = ({ bg }: StoryBlockProps): React.CSSProperties => ({
 	background: bg ?? 'var(--story-bg)',
 });
+
+/** An album node, its src resolved (node.src), as an img or a video, by its mime. */
+export function MediaView({ n, className }: { n: AnTreeNode, className?: string }) {
+	const src = String(n.node?.src ?? '');
+	const kind = regex.mime2type(String(n.node?.mime ?? ''));
+	return kind === 'video'
+		? <video className={className} src={src} controls playsInline />
+		: kind === 'audio' ? <audio className={className} src={src} controls preload='metadata' />
+		: <img className={className} src={src} alt={String(n.node?.docname ?? n.id)} />;
+}

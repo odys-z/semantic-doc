@@ -20,8 +20,9 @@ import { PuckNode } from './templates';
 import { MediaDrop } from './dedia-drop';
 import './story.css';
 import { HeroCarousel } from './hero-carousel';
+import { SplitFeature } from './split-feature';
 import { withSrc } from './story-tier';
-import { type StoryBlockProps, blockFields, blockStyle } from './story-block';
+import { type StoryBlockProps, blockFields, blockStyle, colorField } from './story-block';
 
 /** Puck's metadata of the editor: media as session links; drops applied by the editor */
 export function editorMetadata(mediaSrc: (n: AnTreeNode) => string,
@@ -101,34 +102,94 @@ const Gallery: ComponentConfig<StoryBlockProps & { items?: AnTreeNode[], layout?
 	},
 };
 
-export const storyConfig: Config = {
-	components: { Hero, Text, Gallery, HeroCarousel } as Config['components'],
+/**
+ * A transparent blank between blocks, its height set in the fields panel. Shown, dashed, only while
+ * editing; no background of its own, so the page's shows through.
+ */
+const Spacer: ComponentConfig<{ height?: number }> = {
+	defaultProps: { height: 48 },
+	fields: {
+		height: { type: 'number', label: 'height (px)', min: 0, step: 8 },
+	},
+	render: ({ height, puck }) =>
+		<div className={puck.isEditing ? 'sdoc-story-spacer sdoc-story-spacer-editing' : 'sdoc-story-spacer'}
+			style={{ height: height ?? 48 }}>
+			{puck.isEditing && <span>{height ?? 48} px</span>}
+		</div>,
 };
 
 /**
- * A story's page as Puck's Data: the root's fields as root props, its children as content.
- * Anson's "type" (the class name) is not a prop: fromPuck() gives it back.
+ * The page: its title and colors, the root's props (a PuckNode page's fields). The colors are css
+ * variables, --story-bg and --story-fg, under all blocks: a block's own bg, else the page's.
+ */
+type StoryPageProps = { title?: string, bg?: string, fg?: string };
+
+export const storyConfig: Config = {
+	root: {
+		fields: {
+			title: { type: 'text', label: 'title' },
+			bg:    colorField('page background'),
+			fg:    colorField('text color'),
+		},
+		render: ({ children, bg, fg }: StoryPageProps & { children?: React.ReactNode }) =>
+			<div className='sdoc-story-page'
+				style={{ '--story-bg': bg, '--story-fg': fg, background: bg, color: fg } as React.CSSProperties}>
+				{children}
+			</div>,
+	},
+	components: { Hero, Text, Gallery, HeroCarousel, SplitFeature, Spacer } as Config['components'],
+};
+
+/**
+ * The props kept as json in a node's style, PuckNode.style (s_stories.style of the page,
+ * s_storynodes.style of a block), not in columns of their own: a new one needs no db change.
+ * A template may give them as fields of its nodes too, e.g. "bg": "#101010".
+ */
+export const styleKeys = ['bg', 'fg', 'side', 'height', 'autoPlay', 'interval'] as const;
+
+/** a node's fields as Puck's props: its style unpacked, Anson's "type" and "pucktype" taken off */
+function unpackStyle(n: PuckNode): Record<string, any> {
+	const { pucktype: _p, type: _t, children: _c, style, ...props } = n as PuckNode & Record<string, any>;
+	let packed = {};
+	try { packed = style ? JSON.parse(style) : {}; }
+	catch (e) { console.warn(`Story node ${n.id}: style ignored, not json.`, style); }
+	return { ...props, ...packed };
+}
+
+/** Puck's props as a node's fields: the {@link styleKeys} packed into style */
+function packStyle(props: Record<string, any>): Record<string, any> {
+	const rest = { ...props };
+	const style: Record<string, any> = {};
+	for (const k of styleKeys) {
+		if (rest[k] !== undefined && rest[k] !== null) style[k] = rest[k];
+		delete rest[k];
+	}
+	return { ...rest, style: Object.keys(style).length ? JSON.stringify(style) : undefined };
+}
+
+/**
+ * A story's page as Puck's Data: the root's fields as root props, its children as content,
+ * their styles unpacked. Anson's "type" (the class name) is not a prop: fromPuck() gives it back.
  */
 export function toPuck(page: PuckNode): Data {
-	const { pucktype: _p, type: _t, children, ...root } = page;
 	return {
-		root: { props: root },
-		content: (children ?? []).map(({ pucktype, type: _bt, ...props }) => ({ type: pucktype, props })),
+		root: { props: unpackStyle(page) },
+		content: (page.children ?? []).map((b) => ({ type: b.pucktype, props: unpackStyle(b) as any })),
 	};
 }
 
 /**
- * Puck's Data as a story's page, io.oz.sdoc.puck.PuckNode, see {@link toPuck};
- * its refs, s_stories.refs, are the blocks' media, {@link pageRefs}.
+ * Puck's Data as a story's page, io.oz.sdoc.puck.PuckNode, see {@link toPuck}, the {@link styleKeys}
+ * packed into style; its refs, s_stories.refs, are the blocks' media, {@link pageRefs}.
  */
 export function fromPuck(data: Data): PuckNode {
 	const refs = pageRefs(data.content);
 	return new PuckNode({
-		...(data.root?.props ?? {}),
+		...packStyle(data.root?.props ?? {}),
 		pucktype: PuckNode.Type.page,
 		id: 'root',
 		refs: Object.keys(refs).length ? JSON.stringify(refs) : undefined,
-		children: data.content.map(({ type, props }) => new PuckNode({ ...props, pucktype: type as string })),
+		children: data.content.map(({ type, props }) => new PuckNode({ ...packStyle(props), pucktype: type as string } as any)),
 	});
 }
 
@@ -170,11 +231,11 @@ export function unref(data: Data, pids: string[]): Data {
 /**
  * Album nodes dropped on a block → the block's new props; undefined: ignored.
  *
- * - Gallery:
+ * - Gallery, HeroCarousel:
  *   a folder ('gallery' node) adds its children, the folder's images;
  * 	 a media ('p') adds itself;
  *   only those not in the gallery yet (by id), never replacing.
- * - Hero: a media replaces its media; a folder is ignored.
+ * - Hero, SplitFeature: a media replaces its media; a folder is ignored.
  * - anything else: ignored.
  */
 export function dropTo(pucktype: string, props: any, dropped: AnTreeNode[]): any | undefined {
@@ -185,7 +246,7 @@ export function dropTo(pucktype: string, props: any, dropped: AnTreeNode[]): any
 	 */
 	const media = (n: AnTreeNode) => ({ type: n.type, id: n.id, node: n.node }) as AnTreeNode;
 
-	if (pucktype === PuckNode.Type.gallery) {
+	if (pucktype === PuckNode.Type.gallery || pucktype === PuckNode.Type.heroCarousel) {
 		const items: AnTreeNode[] = [...(props.items ?? [])];
 		const have = new Set(items.map((n) => n.id));
 		for (const d of dropped)
@@ -194,7 +255,7 @@ export function dropTo(pucktype: string, props: any, dropped: AnTreeNode[]): any
 		return items.length === (props.items ?? []).length ? undefined : { ...props, items };
 	}
 
-	if (pucktype === PuckNode.Type.hero) {
+	if (pucktype === PuckNode.Type.hero || pucktype === PuckNode.Type.splitFeature) {
 		const m = dropped.find((d) => !isFolder(d));
 		return m ? { ...props, media: media(m) } : undefined;
 	}

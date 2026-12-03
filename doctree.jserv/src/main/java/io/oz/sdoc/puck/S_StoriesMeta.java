@@ -41,6 +41,10 @@ public class S_StoriesMeta extends SemanticTableMeta {
 	/** 1: changed since the last commit */
 	public final String dirty;
 	public final String committedAt;
+	/** {@link PuckNode#style} of the page, json of its other props, e.g. {"bg": "#101010", "fg": "#eeeeee"} */
+	public final String style;
+	/** time of the last save, u/page; the stories are listed by it, the latest first */
+	public final String savedAt;
 
 	public S_StoriesMeta(String... conn) {
 		super("s_stories", conn);
@@ -60,6 +64,8 @@ public class S_StoriesMeta extends SemanticTableMeta {
 		pubpath  = "pubpath";
 		dirty    = "dirty";
 		committedAt = "committedAt";
+		savedAt  = "savedAt";
+		style    = "style";
 
 		ddlSqlite = "CREATE TABLE if not exists " + tbl + " (\n"
 			+ "  " + pk       + " varchar(32) NOT NULL, -- auto key: synode + '.S.' + radix 32\n"
@@ -77,6 +83,8 @@ public class S_StoriesMeta extends SemanticTableMeta {
 			+ "  " + pubpath  + " varchar(32),          -- url path at html-service\n"
 			+ "  " + dirty    + " integer DEFAULT 0,    -- 1: changed since the last commit\n"
 			+ "  " + committedAt + " varchar(24),\n"
+			+ "  " + style    + " text,                 -- json of the page's other props\n" // IGNORE-PICKING-0.8.3 s_stories.style -- new column, null by the DDL: an earlier page has no other props
+			+ "  " + savedAt  + " varchar(24),\n" // IGNORE-PICKING-0.8.3 s_stories.savedAt -- new column, null by the DDL: earlier stories are listed after the saved ones until their next save
 			+ "  PRIMARY KEY (" + pk + ")\n"
 			+ ");";
 	}

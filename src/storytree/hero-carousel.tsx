@@ -1,8 +1,9 @@
 import React, { type ReactNode } from "react";
 import type { AnTreeNode } from "@anclient/semantier";
-import Carousel from "react-responsive-carousel";
+import { Carousel } from "react-responsive-carousel";
+import "react-responsive-carousel/lib/styles/carousel.min.css";
 import { MediaDrop } from "./dedia-drop";
-import { regex } from "@anclient/anreact/src/utils/regex";
+import { regex } from "@anclient/anreact";
 import type { Comprops } from "@anclient/anreact";
 import type { ComponentConfig } from "@puckeditor/core";
 import { withSrc } from "./story-tier";
@@ -31,8 +32,14 @@ export class AnHeroCarousel extends React.Component<Comprops & HeroCarouselProps
 	state: HeroCarouselState = { ix: 0, paused: false };
 
 	isVideo(ix: number): boolean {
-		const n = this.props.photos?.[ix];
-		return regex.mime2type(String(n?.node?.mime ?? '')) === 'video';
+		// const n = this.props.photos?.[ix];
+		// return regex.mime2type(String(n?.node?.mime ?? '')) === 'video';
+		const kind = regex.mime2type(String(this.props.photos?.[ix]?.node?.mime ?? ''));
+		return kind === 'video' || kind === 'audio';
+	}
+
+	isAudio(ix: number): boolean {
+		return regex.mime2type(String(this.props.photos?.[ix]?.node?.mime ?? '')) === 'audio';
 	}
 
 	componentDidMount() {
@@ -68,7 +75,9 @@ export class AnHeroCarousel extends React.Component<Comprops & HeroCarouselProps
 					const src = String(n.node?.src ?? '');
 					return (
 					<div key={n.id ?? x} className='an-hero-slide'>
-						{this.isVideo(x)
+						{this.isAudio(x)
+						  ? <audio src={src} controls onEnded={this.next} />
+						  : this.isVideo(x)
 						  ? <video src={src} controls muted playsInline onEnded={this.next} />
 						  : <img src={src} loading='lazy' alt={String(n.node?.docname ?? n.id ?? '')} />}
 					</div>);
@@ -89,6 +98,7 @@ export type HeroCarouselBlock = {
 };
 
 export const HeroCarousel: ComponentConfig<StoryBlockProps & HeroCarouselBlock> = {
+	/** for a block added from the drawer; a template's or saved page's blocks keep their own props */
 	defaultProps: { items: [], autoPlay: true, interval: 4000 },
 	fields: {
 		...blockFields,
@@ -105,7 +115,7 @@ export const HeroCarousel: ComponentConfig<StoryBlockProps & HeroCarouselBlock> 
 				<AnHeroCarousel photos={withSrc(items as AnTreeNode[] | undefined, puck.metadata.mediaSrc)}
 					title={<h1 className='sdoc-story-editable'>{title}</h1>}
 					subtitle={(puck.isEditing || subtitle) && <p className='sdoc-story-editable'>{subtitle}</p>}
-					autoPlay={!!autoPlay && !puck.isEditing} interval={interval}
+					autoPlay={(autoPlay ?? true) && !puck.isEditing} interval={interval ?? 4000}
 					empty={puck.isEditing && <div className='sdoc-story-hint'>Drop media or a folder here</div>} />
 			</div>
 		</MediaDrop>),
