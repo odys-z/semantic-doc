@@ -74,3 +74,8 @@
 	text-align: center;
 	border: 1px dashed #ccc;
 }
+
+.an-hero-carousel { position: relative; }
+.an-hero-slide img, .an-hero-slide video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.an-hero-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 1em 2em; pointer-events: none; }
+.an-hero-text * { pointer-events: auto; }   /* Puck's inline editing still gets clicks */

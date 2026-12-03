@@ -17,8 +17,10 @@ import type { AnTreeNode } from '@anclient/semantier';
 import { GalleryView, Lightbox, regex } from '@anclient/anreact';
 
 import { PuckNode } from './templates';
-import { MediaDrop } from './MediaDrop';
+import { MediaDrop } from './dedia-drop';
 import './story.css';
+import { HeroCarousel } from './hero-carousel';
+import { withSrc } from './story-tier';
 
 /** Puck's metadata of the editor: media as session links; drops applied by the editor */
 export function editorMetadata(mediaSrc: (n: AnTreeNode) => string,
@@ -34,9 +36,9 @@ export function viewerMetadata() {
 	};
 }
 
-/** the nodes with their src, for GalleryView / Lightbox (which use node.src if set) */
-const withSrc = (items: AnTreeNode[] | undefined, src: (n: AnTreeNode) => string) =>
-	(items ?? []).map((n) => ({ ...n, node: { ...n.node, src: src(n) } }) as AnTreeNode);
+// /** the nodes with their src, for GalleryView / Lightbox (which use node.src if set) */
+// const withSrc = (items: AnTreeNode[] | undefined, src: (n: AnTreeNode) => string) =>
+// 	(items ?? []).map((n) => ({ ...n, node: { ...n.node, src: src(n) } }) as AnTreeNode);
 
 /**
  * Text edited in place: Puck's contentEditable fields, also in the fields panel. In the editor, the
@@ -95,7 +97,7 @@ const Gallery: ComponentConfig<{ items?: AnTreeNode[], layout?: string }> = {
 };
 
 export const storyConfig: Config = {
-	components: { Hero, Text, Gallery } as Config['components'],
+	components: { Hero, Text, Gallery, HeroCarousel } as Config['components'],
 };
 
 /**

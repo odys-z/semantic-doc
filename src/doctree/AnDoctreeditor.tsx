@@ -49,7 +49,7 @@ import {
 import './doctree.css';
 import { assemble, type RstFile } from './rst-assembler';
 import { fillTipjson } from './facts';
-import { DocPreview } from '../preview/DocPreview';
+import { DocPreview } from '../preview/doc-preview';
 
 /** version of the tipjson -> rstext serializer, stored in DocNode.rstver */
 export const RSTVER = 1;

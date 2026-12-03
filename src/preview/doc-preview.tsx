@@ -15,7 +15,7 @@
  */
 import React from 'react';
 import { MEDIA, type RstFile } from '../doctree/rst-assembler';
-import { RstPreviewer, type MediaFile } from './RstPreviewer';
+import { RstPreviewer, type MediaFile } from './rst-previewer';
 import './preview.css';
 
 export interface DocPreviewProps {

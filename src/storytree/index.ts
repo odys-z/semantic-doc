@@ -4,8 +4,8 @@
  *
  * STUB (media story): see claude/plans/media-story-plan.md of the Album-web project.
  */
-export { AnStoryEditor } from './AnStoryEditor';
-export type { AnStoryEditorProps } from './AnStoryEditor';
+export { AnStoryEditor } from './anstory-editor';
+export type { AnStoryEditorProps } from './anstory-editor';
 export { templates, loadTemplates, parseGifDimensions } from './templates';
 export type { StoryTemplate, PuckNode, GifSize } from './templates';
 export { storyConfig, toPuck, fromPuck, dropTo, pageRefs, unref, editorMetadata, viewerMetadata } from './story-config';

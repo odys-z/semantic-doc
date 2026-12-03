@@ -40,7 +40,7 @@ import type { AnTreeNode, SessionClient, StreeTier } from '@anclient/semantier';
 import type { DocInf, StreeDoctier } from '../doctree/doc-stree';
 import { SAVE_DELAY } from '../doctree/AnDoctreeditor';
 import { templates } from './templates';
-import { AlbumPanel } from './AlbumPanel';
+import { AlbumPanel } from './album-panel';
 import { dropTo, editorMetadata, fromPuck, storyConfig, toPuck } from './story-config';
 
 export interface AnStoryEditorProps {
