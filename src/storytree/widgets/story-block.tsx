@@ -26,6 +26,8 @@ import { regex } from '@anclient/anreact';
 export type StoryBlockProps = {
 	/** this block's background, a css color; else the page's, var(--story-bg) */
 	bg?: string;
+
+	isEditing?: boolean;
 };
 
 /** A color input, Puck's custom field, with its label (Puck doesn't label custom fields). */
