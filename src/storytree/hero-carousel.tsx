@@ -1,11 +1,12 @@
 import React, { type ReactNode } from "react";
 import type { AnTreeNode } from "@anclient/semantier";
-import Carousel from "react-responsive-carousel/lib/ts/components/Carousel";
-import type { ComponentConfig } from "@puckeditor/core";
+import Carousel from "react-responsive-carousel";
 import { MediaDrop } from "./dedia-drop";
 import { regex } from "@anclient/anreact/src/utils/regex";
 import type { Comprops } from "@anclient/anreact";
+import type { ComponentConfig } from "@puckeditor/core";
 import { withSrc } from "./story-tier";
+import { type StoryBlockProps, blockFields, blockStyle } from "./story-block";
 
 /**
  * A banner of slides, images or videos, with a title over it. Knows nothing about editors:
@@ -80,36 +81,28 @@ export class AnHeroCarousel extends React.Component<Comprops & HeroCarouselProps
 	}
 }
 
-const colorField = (label: string) => ({
-	type: 'custom' as const, label,
-	render: ({ value, onChange }: { value?: string, onChange: (v: string) => void }) =>
-		<input type='color' value={value ?? '#000000'} onChange={(e) => onChange(e.target.value)} />,
-});
-
 export type HeroCarouselBlock = {
 	title?: string, subtitle?: string,
 	/** the album nodes dropped, see dropTo() */
 	items?: AnTreeNode[],
 	autoPlay?: boolean, interval?: number,
-	/** this block's background, else the page's (--story-bg) */
-	bg?: string,
 };
 
-export const HeroCarousel: ComponentConfig<Comprops & HeroCarouselBlock> = {
+export const HeroCarousel: ComponentConfig<StoryBlockProps & HeroCarouselBlock> = {
 	defaultProps: { items: [], autoPlay: true, interval: 4000 },
 	fields: {
+		...blockFields,
 		title:    { type: 'text', label: 'title', contentEditable: true },
 		subtitle: { type: 'text', label: 'subtitle', contentEditable: true },
 		autoPlay: { type: 'radio', label: 'auto play',
 		            options: [{ label: 'on', value: true }, { label: 'off', value: false }] },
 		interval: { type: 'number', label: 'interval (ms)', min: 1000, step: 500 },
-		bg:       colorField('background'),
 	},
 	render: ({ id, title, subtitle, items, autoPlay, interval, bg, puck }) => (
 		<MediaDrop onDrop={(dropped) => puck.metadata.onDrop?.(id, dropped)}>
 			<div className='sdoc-story-hero sdoc-story-hero-banner'
-				style={{ background: bg ?? 'var(--story-bg)' }}>
-				<AnHeroCarousel photos={withSrc(items, puck.metadata.mediaSrc)}
+				style={blockStyle({ bg })}>
+				<AnHeroCarousel photos={withSrc(items as AnTreeNode[] | undefined, puck.metadata.mediaSrc)}
 					title={<h1 className='sdoc-story-editable'>{title}</h1>}
 					subtitle={(puck.isEditing || subtitle) && <p className='sdoc-story-editable'>{subtitle}</p>}
 					autoPlay={!!autoPlay && !puck.isEditing} interval={interval}

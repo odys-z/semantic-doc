@@ -21,6 +21,7 @@ import { MediaDrop } from './dedia-drop';
 import './story.css';
 import { HeroCarousel } from './hero-carousel';
 import { withSrc } from './story-tier';
+import { type StoryBlockProps, blockFields, blockStyle } from './story-block';
 
 /** Puck's metadata of the editor: media as session links; drops applied by the editor */
 export function editorMetadata(mediaSrc: (n: AnTreeNode) => string,
@@ -45,18 +46,20 @@ export function viewerMetadata() {
  * props are Puck's inline editors (ReactNodes, saved as strings); in a published page, the strings.
  * Elements with sdoc-story-editable keep a place to click into while empty (story.css).
  */
-const Hero: ComponentConfig<{ title?: string, subtitle?: string, media?: AnTreeNode }> = {
+const Hero: ComponentConfig<StoryBlockProps & { title?: string, subtitle?: string, media?: AnTreeNode }> = {
 	fields: {
+		...blockFields,
 		title:    { type: 'text', label: 'title', contentEditable: true },
 		subtitle: { type: 'text', label: 'subtitle', contentEditable: true },
 	},
-	render: ({ id, title, subtitle, media, puck }) => {
+	render: ({ id, bg, title, subtitle, media, puck }) => {
 	  /** the cover, the media dropped, with its src (Puck's metadata) */
 	  const cover = media && withSrc([media as AnTreeNode], puck.metadata.mediaSrc)[0];
 	  return (
 		<MediaDrop onDrop={(dropped) => puck.metadata.onDrop?.(id, dropped)}>
 			{/* with a cover, a banner: the title and subtitle over its lower part (story.css) */}
-			<div className={cover ? 'sdoc-story-hero sdoc-story-hero-banner' : 'sdoc-story-hero'}>
+			<div className={cover ? 'sdoc-story-hero sdoc-story-hero-banner' : 'sdoc-story-hero'}
+				style={blockStyle({ bg })}>
 				{cover && (regex.mime2type(String(cover.node?.mime ?? '')) === 'video'
 					? <video className='sdoc-story-cover' src={String(cover.node.src)} controls />
 					: <img className='sdoc-story-cover' src={String(cover.node.src)}
@@ -70,20 +73,22 @@ const Hero: ComponentConfig<{ title?: string, subtitle?: string, media?: AnTreeN
 	},
 };
 
-const Text: ComponentConfig<{ content?: string }> = {
+const Text: ComponentConfig<StoryBlockProps & { content?: string }> = {
 	fields: {
+		...blockFields,
 		content: { type: 'textarea', label: 'text', contentEditable: true },
 	},
-	render: ({ content }) => <div className='sdoc-story-text sdoc-story-editable'>{content}</div>,
+	render: ({ bg, content }) =>
+		<div className='sdoc-story-text sdoc-story-editable' style={blockStyle({ bg })}>{content}</div>,
 };
 
-const Gallery: ComponentConfig<{ items?: AnTreeNode[], layout?: string }> = {
-	fields: {},
-	render: ({ id, items, puck }) => {
+const Gallery: ComponentConfig<StoryBlockProps & { items?: AnTreeNode[], layout?: string }> = {
+	fields: { ...blockFields },
+	render: ({ id, bg, items, puck }) => {
 		const photos = withSrc(items as AnTreeNode[] | undefined, puck.metadata.mediaSrc);
 		return (
 			<MediaDrop onDrop={(dropped) => puck.metadata.onDrop?.(id, dropped)}>
-				<div className='sdoc-story-gallery'>
+				<div className='sdoc-story-gallery' style={blockStyle({ bg })}>
 					{photos.length
 					  ? // anreact's gallery, the photos with their src (node.src); remounted when they change,
 						// as GalleryView takes its photos once, when mounted
