@@ -17,12 +17,12 @@ import type { AnTreeNode } from '@anclient/semantier';
 import { GalleryView, Lightbox, regex } from '@anclient/anreact';
 
 import { PuckNode } from './templates';
-import { MediaDrop } from './dedia-drop';
+import { MediaDrop } from './widgets/media-drop';
 import './story.css';
-import { HeroCarousel } from './hero-carousel';
-import { SplitFeature } from './split-feature';
+import { HeroCarousel } from './widgets/hero-carousel';
+import { SplitFeature } from './widgets/split-feature';
 import { withSrc } from './story-tier';
-import { type StoryBlockProps, blockFields, blockStyle, colorField } from './story-block';
+import { type StoryBlockProps, blockFields, blockStyle, colorField } from './widgets/story-block';
 
 /** Puck's metadata of the editor: media as session links; drops applied by the editor */
 export function editorMetadata(mediaSrc: (n: AnTreeNode) => string,
@@ -37,10 +37,6 @@ export function viewerMetadata() {
 		onDrop: undefined as ((id: string, dropped: AnTreeNode[]) => void) | undefined,
 	};
 }
-
-// /** the nodes with their src, for GalleryView / Lightbox (which use node.src if set) */
-// const withSrc = (items: AnTreeNode[] | undefined, src: (n: AnTreeNode) => string) =>
-// 	(items ?? []).map((n) => ({ ...n, node: { ...n.node, src: src(n) } }) as AnTreeNode);
 
 /**
  * Text edited in place: Puck's contentEditable fields, also in the fields panel. In the editor, the

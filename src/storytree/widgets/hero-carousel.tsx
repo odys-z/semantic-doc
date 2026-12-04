@@ -2,11 +2,11 @@ import React, { type ReactNode } from "react";
 import type { AnTreeNode } from "@anclient/semantier";
 import { Carousel } from "react-responsive-carousel";
 import "react-responsive-carousel/lib/styles/carousel.min.css";
-import { MediaDrop } from "./dedia-drop";
+import { MediaDrop } from "./media-drop";
 import { regex } from "@anclient/anreact";
 import type { Comprops } from "@anclient/anreact";
 import type { ComponentConfig } from "@puckeditor/core";
-import { withSrc } from "./story-tier";
+import { withSrc } from "../story-tier";
 import { type StoryBlockProps, blockFields, blockStyle } from "./story-block";
 
 /**

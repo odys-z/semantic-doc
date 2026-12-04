@@ -8,8 +8,8 @@ import React from 'react';
 import type { ComponentConfig } from '@puckeditor/core';
 import type { AnTreeNode } from '@anclient/semantier';
 
-import { MediaDrop } from './dedia-drop';
-import { withSrc } from './story-tier';
+import { MediaDrop } from './media-drop';
+import { withSrc } from '../story-tier';
 import { type StoryBlockProps, MediaView, blockFields, blockStyle } from './story-block';
 
 export type SplitFeatureBlock = {
