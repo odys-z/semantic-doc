@@ -1,15 +1,6 @@
 package io.oz.sdoc.htmlsrv;
 
 import static io.odysz.common.LangExt.isblank;
-import static j2html.TagCreator.body;
-import static j2html.TagCreator.div;
-import static j2html.TagCreator.head;
-import static j2html.TagCreator.html;
-import static j2html.TagCreator.iff;
-import static j2html.TagCreator.meta;
-import static j2html.TagCreator.script;
-import static j2html.TagCreator.title;
-
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +11,7 @@ import io.oz.sdoc.SDocRef;
 
 /**
  * The index.html of a published story: a shell, the same for every story but its title and cover,
- * written with j2html (as {@link ResIndex}), for {@link ResPathsTier}, which loads the story viewer and its page:
+ * written with j2html, for {@link ResPathsTier}, which loads the story viewer and its page:
  *
  * <pre>
  * &lt;title&gt;{title}&lt;/title&gt;
@@ -56,21 +47,63 @@ public class StoryShell {
 		Files.write(dir.resolve("index.html"), shell(doc, pubroot).getBytes(StandardCharsets.UTF_8));
 	}
 
+//	static String shell(SDocRef doc, String pubroot) {
+//		String v = "/" + pubroot + "/" + viewer + "/";
+//		String t = isblank(doc.title) ? doc.docId : doc.title;
+//		return "<!DOCTYPE html>\n" + html(
+//			head(
+//				meta().withCharset("utf-8"),
+//				meta().withName("viewport").withContent("width=device-width, initial-scale=1"),
+//				title(t),
+//				meta().attr("property", "og:title").withContent(t),
+//				iff(!isblank(doc.subtitle), meta().attr("property", "og:description").withContent(doc.subtitle)),
+//				iff(!isblank(doc.cover), meta().attr("property", "og:image")
+//						.withContent("m/" + URLEncoder.encode(doc.cover == null ? "" : doc.cover, StandardCharsets.UTF_8)))),
+//			body(
+//				div().withId("story"),
+//				script().withSrc(v + "viewer.js").attr("data-page", page))
+//		).render();
+//	}
+	
 	static String shell(SDocRef doc, String pubroot) {
 		String v = "/" + pubroot + "/" + viewer + "/";
 		String t = isblank(doc.title) ? doc.docId : doc.title;
-		return "<!DOCTYPE html>\n" + html(
-			head(
-				meta().withCharset("utf-8"),
-				meta().withName("viewport").withContent("width=device-width, initial-scale=1"),
-				title(t),
-				meta().attr("property", "og:title").withContent(t),
-				iff(!isblank(doc.subtitle), meta().attr("property", "og:description").withContent(doc.subtitle)),
-				iff(!isblank(doc.cover), meta().attr("property", "og:image")
-						.withContent("m/" + URLEncoder.encode(doc.cover == null ? "" : doc.cover, StandardCharsets.UTF_8)))),
-			body(
-				div().withId("story"),
-				script().withSrc(v + "viewer.js").attr("data-page", page))
-		).render();
+
+		String descMeta = isblank(doc.subtitle)
+				? ""
+				: "  <meta property=\"og:description\" content=\"" + escAttr(doc.subtitle) + "\">\n";
+
+		String imgMeta = isblank(doc.cover)
+				? ""
+				: "  <meta property=\"og:image\" content=\"m/"
+						+ URLEncoder.encode(doc.cover, StandardCharsets.UTF_8).replace("+", "%20") + "\">\n";
+
+		return "<!DOCTYPE html>\n"
+				+ "<html>\n"
+				+ " <head>\n"
+				+ "  <meta charset=\"utf-8\">\n"
+				+ "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+				+ "  <title>" + escHtml(t) + "</title>\n"
+				+ "  <meta property=\"og:title\" content=\"" + escAttr(t) + "\">\n"
+				+ descMeta
+				+ imgMeta
+				+ " </head>\n"
+				+ " <body>\n"
+				+ "  <div id=\"story\"></div>\n"
+				+ "  <script src=\"" + escAttr(v + "viewer.js") + "\" data-page=\"" + escAttr(page) + "\"></script>\n"
+				+ " </body>\n"
+				+ "</html>";
+	}
+
+	private static String escHtml(String s) {
+		if (s == null) return "";
+		return s.replace("&", "&amp;")
+				.replace("<", "&lt;")
+				.replace(">", "&gt;");
+	}
+
+	private static String escAttr(String s) {
+		if (s == null) return "";
+		return escHtml(s).replace("\"", "&quot;");
 	}
 }
