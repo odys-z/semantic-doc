@@ -150,3 +150,9 @@ vite.config.ts.timestamp-*
 
 # semantic-doc test bundle
 dist-test
+
+!update-portal/dist
+update-portal/dist/*
+!update-portal/dist/_static
+!update-portal/dist/*.html
+!update-portal/dist/*.json
