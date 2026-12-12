@@ -62,11 +62,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Dynamic resource paths: publishes docs' html packages (zip) at this (running) server, and
- * removes them. All the docs are under one url root, {@link DynaResource#danyroot}, e. g. /pub/er3cou,
- * served from one folder, {@link DynaResource#resource}: publishing a doc is unzipping its package into a sub folder,
- * removing is deleting the folder. It is html-service's port, with url {@link #url}, for the local synode,
- * no session, localhost only:<ol>
+ * Dynamic resource paths: publishes docs' html packages (zip) at this a html server,
+ * and removes them.
+ * 
+ * All the docs are under one url root, {@link DynaResource#danyroot}, e. g. /pub/er3cou,
+ * served from one folder, {@link DynaResource#resource}:
+ * publishing a doc is unzipping its package into a sub folder, removing is deleting the folder.
+ * 
+ * <ol>
  * <li>{@link A#deploy}, {@link A#remove}: publish / replace, or remove the docs of the request.
  *     A doc first published gets its context path here ({@link SDocRef#pubpath}), replied
  *     for the synode to keep;</li>
@@ -81,10 +84,6 @@ import jakarta.servlet.http.HttpServletResponse;
  * the page is written for each request, of {@link #listed()}, the local folders matched with
  * the synode's docs, or all the local folders if the synode isn't reachable.</p>
  * 
- * <p>Requires semantic.jserv, doctree.jserv and anclient.java, see {@link WebConfig#dynaResource}.
- * Html-service's ports are its own (io.oz.srv.respaths.HtmlPort), given to the constructor, which
- * checks the url of this port.</p>
- * 
  * @since 0.2.1
  */
 public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
@@ -92,31 +91,6 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 
 	/** url of the port, without the leading '/', the same as the synode's port for html-service, e.g. SynDocollPort.respaths */
 	public static final String url = "respaths.serv";
-
-//	/** A published doc. */
-//	static class DynaPublish extends SDocRef {
-//		DynaPublish(SDocRef doc) {
-//			synoder = doc.synoder;
-//			docId   = doc.docId;
-//			title   = doc.title;
-//			creator = doc.creator;
-//			pubpath = doc.pubpath;
-//			htmlUri = doc.htmlUri;
-//			builtAt = doc.builtAt;
-//			mime    = doc.mime;
-//		}
-//
-//		/** @return the doc's header, a type the synode knows */
-//		SDocRef inf() {
-//			SDocRef d = new SDocRef(docId, title, creator);
-//			d.synoder = synoder;
-//			d.pubpath = pubpath;
-//			d.htmlUri = htmlUri;
-//			d.builtAt = builtAt;
-//			d.mime    = mime;
-//			return d;
-//		}
-//	}
 
 	/** the folder of all the published docs, {@link DynaResource#resource}, served at /{@link #pubroot} */
 	Path resroot;
@@ -323,11 +297,6 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 		HtmlPubReq req = msg.body(0);
 		try {
 			ArrayList<SDocRef> docs;
-//			if (A.refresh.equals(req.a())) {
-//				reconcile(req2synode());
-//				docs = published();
-//			}
-//			else
 			if (HtmlPubReq.A.deploy.equals(req.a()))
 				docs = deploy(req);
 			else if (HtmlPubReq.A.remove.equals(req.a())) {
@@ -452,8 +421,8 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 	}
 
 	/**
-	 * The docs of the index page ({@link ResIndex}): the folders here, in {@link #resroot}, matched
-	 * with the synode's published docs ({@link #queryPublishs()}, asked not more often than per
+	 * The docs list, the folders here, in {@link #resroot}, matched with the synode's
+	 * published docs ({@link #queryPublishs()}, asked not more often than per
 	 * {@link #indexFresh}) for the packages' titles and creators. A folder the synode doesn't publish
 	 * is not listed; it's removed by the next refresh. If the synode can't be reached, all the folders
 	 * are listed, as they are still served, each with the title of its index.html.
@@ -676,7 +645,6 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 	 * If a doc already published, e.g. the synode missed the reply, keeps its path.
 	 */
 	String getCtxUrlPath(SDocRef doc) {
-//		for (DynaPublish p : published.values())
 		for (SDocRef p : published.values())
 			if (!isblank(doc.docId) && eq(p.docId, doc.docId))
 				return p.pubpath;
