@@ -22,7 +22,7 @@ import io.odysz.semantic.jserv.JRobot;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.SemanticObject;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocsMeta;
 import io.oz.sdoc.htmlsrv.HtmlPubReq;
 import io.oz.sdoc.htmlsrv.HtmlPubResp;
@@ -63,13 +63,13 @@ class DoctreePublishTest {
 
 	@BeforeAll
 	static void init() throws Exception {
-		new File("src/test/res/rpub", RstreeDBHelper.dbfile).delete();
+		new File("src/test/res/rpub", Rstree.dbfile).delete();
 
 		Configs.init(webinf);
 		Connects.init(webinf);
-		conn = RstreeDBHelper.connect(webinf, "../rpub", "P");
+		conn = Rstree.connect(webinf, "../rpub", "P");
 		DatasetCfg.init(webinf);
-		RstreeDBHelper db = RstreeDBHelper.setup(conn, true);
+		Rstree db = Rstree.setup(conn, true);
 
 		tier = new DoctreeTier(HtmlTestPort.doctree)
 				.conn(conn, "P")

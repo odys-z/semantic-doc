@@ -13,7 +13,7 @@ import io.odysz.semantic.jprotocol.IPort;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.x.SemanticException;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.htmlsrv.HtmlPubReq;
 import io.oz.sdoc.htmlsrv.HtmlPubResp;
 import io.oz.sdoc.htmlsrv.HtmlPubReq.A;
@@ -50,8 +50,8 @@ public class ResPublisher {
 	 * @throws SemanticException no such doc, the doc isn't built, or html-service refused
 	 * @throws IOException html-service isn't reachable: nothing changed
 	 */
-	public SDocRef publish(RstreeDBHelper db, String docId, IUser usr) throws Exception {
-		SDocRef doc = db.doc(docId);
+	public SDocRef publish(Rstree doctree, String docId, IUser usr) throws Exception {
+		SDocRef doc = doctree.doc(docId);
 		if (doc == null)
 			throw new SemanticException("Can't find doc %s.", docId);
 		if (isblank(doc.htmlUri))
@@ -59,13 +59,13 @@ public class ResPublisher {
 
 
 		// a story's media, served by html-service as m/<synuid>
-		doc.resources = db.resources(docId);
+		doc.resources = doctree.resources(docId);
 
 		HtmlPubResp resp = post(A.deploy, doc);
 		if (len(resp.respubs) != 1 || isblank(resp.respubs.get(0).pubpath))
 			throw new SemanticException("Html-service doesn't reply the published path of doc %s.", docId);
 
-		return db.pubpath(docId, resp.respubs.get(0).pubpath, usr);
+		return doctree.pubpath(docId, resp.respubs.get(0).pubpath, usr);
 	}
 
 	/**
@@ -74,7 +74,7 @@ public class ResPublisher {
 	 * 
 	 * @return the doc's header, without pubpath
 	 */
-	public SDocRef unpublish(RstreeDBHelper db, String docId, IUser usr) throws Exception {
+	public SDocRef unpublish(Rstree db, String docId, IUser usr) throws Exception {
 		SDocRef doc = db.doc(docId);
 		if (doc == null)
 			throw new SemanticException("Can't find doc %s.", docId);

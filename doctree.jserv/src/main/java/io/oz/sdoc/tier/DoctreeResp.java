@@ -50,11 +50,11 @@ public class DoctreeResp extends AnDatasetResp {
 		return this;
 	}
 
-	public DoctreeResp build(String state, String log) {
-		this.build = state;
-		this.buildlog = log;
-		return this;
-	}
+//	public DoctreeResp build(String state, String log) {
+//		this.build = state;
+//		this.buildlog = log;
+//		return this;
+//	}
 
 	public DoctreeResp docs(ArrayList<SDocRef> ds) {
 		this.docs = ds;

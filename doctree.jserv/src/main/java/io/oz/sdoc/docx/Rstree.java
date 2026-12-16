@@ -30,12 +30,13 @@ import io.oz.sdoc.DoctreeDBUpgrade;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.puck.S_StoriesMeta;
 import io.oz.sdoc.puck.S_StoryNodesMeta;
-import io.oz.sdoc.puck.StoryPages;
 import io.oz.syn.dbpicks.DbPicks;
 
 /**
- * The working copy of doc trees: its own db file in the synode's volume ({@link #connect(String, String, String)},
- * not configured in connects.xml), its tables created by {@link #setup(String, boolean)} at the tier's first request.
+ * The doc trees model:
+ * 
+ * - its own db file in the synode's volume ({@link #connect(String, String, String)}, not configured in connects.xml),<br>
+ * - its tables created by {@link #setup(String, boolean)} at the tier's first request.<br>
  *
  * <p>Tables, DDL by the metas, semantics in the connection's semantics xml:</p>
  * <ul>
@@ -57,7 +58,7 @@ import io.oz.syn.dbpicks.DbPicks;
  *
  * @author ody
  */
-public class RstreeDBHelper {
+public class Rstree {
 
 	protected final String conn;
 	public final DATranscxt st;
@@ -65,8 +66,6 @@ public class RstreeDBHelper {
 
 	public final S_DocsMeta docm;
 	public final S_DocNodeMeta nodem;
-//	/** the stories (media stories, Puck pages), in their own tables; since 0.1.5 */
-//	public final StoryPages stories;
 	/** the docs' resource files, beside the db file; null if not connected by {@link #connect(String, String, String)} */
 	public final DocResHelper res;
 
@@ -79,7 +78,7 @@ public class RstreeDBHelper {
 	/** conn id: the picking list of its db, by {@link #connect(String, String, String, String)}, for {@link #setup(String, boolean)} */
 	static final HashMap<String, DbPicks> picklists = new HashMap<String, DbPicks>();
 
-	protected RstreeDBHelper(String conn, S_DocsMeta docm, S_DocNodeMeta nodem,
+	protected Rstree(String conn, S_DocsMeta docm, S_DocNodeMeta nodem,
 			S_StoriesMeta storym, S_StoryNodesMeta snodem) throws Exception {
 		this.conn = conn;
 		this.res = volumes.containsKey(conn) ? new DocResHelper(volumes.get(conn)) : null;
@@ -87,7 +86,6 @@ public class RstreeDBHelper {
 		this.nodem = nodem;
 		this.st = new DATranscxt(conn);
 		this.robot = new JRobot();
-//		this.stories = new StoryPages(conn, st, res, robot, storym, snodem);
 	}
 
 	/** semantics of the doc-tree db, in the app's WEB-INF */
@@ -167,7 +165,7 @@ public class RstreeDBHelper {
 	 * @return the db
 	 * @throws Exception
 	 */
-	public static RstreeDBHelper setup(String conn, boolean forceDrop) throws Exception {
+	public static Rstree setup(String conn, boolean forceDrop) throws Exception {
 		if (upgradeErrors.containsKey(conn))
 			throw new SemanticException(upgradeErrors.get(conn));
 
@@ -183,7 +181,7 @@ public class RstreeDBHelper {
 		Connects.commit(conn, new JRobot(), snodem.ddlIndex);
 
 		// loads the connection's semantics
-		RstreeDBHelper db = new RstreeDBHelper(conn, docm, nodem, storym, snodem);
+		Rstree db = new Rstree(conn, docm, nodem, storym, snodem);
 		checkSemantics(conn, docm, nodem);
 		checkSemantics(conn, storym, snodem);
 
@@ -269,7 +267,6 @@ public class RstreeDBHelper {
 		SDocRef d = new SDocRef(rs.getString(docm.pk), rs.getString(docm.title), rs.getString(docm.creator));
 		d.state   = rs.getString(docm.state);
 		d.msg     = rs.getString(docm.msg);
-//		d.srcId   = rs.getString(docm.refId);
 		d.htmlUri = rs.getString(docm.htmlUri);
 		d.builtAt = rs.getString(docm.builtAt);
 		d.builtBy = rs.getString(docm.builtBy);
@@ -302,7 +299,7 @@ public class RstreeDBHelper {
 	 * @return the doc's header
 	 * @throws SemanticException the node isn't in the doc
 	 */
-	public SDocRef update(DocxNode n, IUser usr) throws TransException, SQLException {
+	public SDocRef saveNode(DocxNode n, IUser usr) throws TransException, SQLException {
 		SemanticObject res = (SemanticObject) st.update(nodem.tbl, usr)
 				.nv(nodem.tipjson, n.tipjson)
 				.nv(nodem.rstext, n.rstext)

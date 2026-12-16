@@ -25,7 +25,7 @@ import io.odysz.semantics.IUser;
 import io.odysz.semantic.meta.DocRef;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.DocxWalker;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.T_PhotoMeta;
 import io.oz.sdoc.tier.DoctreeReq;
 import io.oz.sdoc.tier.DoctreeResp;
@@ -38,18 +38,18 @@ import io.oz.sdoc.tier.DoctreeTier;
 class StoryPagesTest {
 	static final String webinf = "src/test/res/WEB-INF";
 	static String conn;
-	static RstreeDBHelper db;
+	static Rstree db;
 	static DoctreeTier tier;
 	static final IUser usr = new JRobot();
 
 	@BeforeAll
 	static void init() throws Exception {
-		new File("src/test/res/story", RstreeDBHelper.dbfile).delete();
+		new File("src/test/res/story", Rstree.dbfile).delete();
 		Configs.init(webinf);
 		Connects.init(webinf);
-		conn = RstreeDBHelper.connect(webinf, "../story", "S");
+		conn = Rstree.connect(webinf, "../story", "S");
 		DatasetCfg.init(webinf);
-		db = RstreeDBHelper.setup(conn, true);
+		db = Rstree.setup(conn, true);
 		tier = new DoctreeTier(Port.echo).conn(conn, "X29")
 				// the album: X29,00A3F7's file isn't synchronized here yet, its uri a doc-ref
 				.importer(T_PhotoMeta.album(webinf, conn,

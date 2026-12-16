@@ -24,7 +24,7 @@ import io.odysz.semantic.jprotocol.AnsonMsg.Port;
 import io.odysz.semantic.jprotocol.AnsonResp;
 import io.odysz.semantic.jserv.JRobot;
 import io.odysz.semantics.IUser;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.htmlsrv.HtmlPubReq;
 import io.oz.sdoc.htmlsrv.HtmlPubResp;
 import io.oz.sdoc.SDocRef;
@@ -78,14 +78,14 @@ class HtmlBuildTest {
 	static void init() throws Exception {
 		assumeTrue(hasSphinx(), "sphinx-build is not installed");
 
-		new File("src/test/res/rbuild", RstreeDBHelper.dbfile).delete();
+		new File("src/test/res/rbuild", Rstree.dbfile).delete();
 
 		AnsonMsg.understandPorts(Port.echo);
 		Configs.init(webinf);
 		Connects.init(webinf);
-		String conn = RstreeDBHelper.connect(webinf, "../rbuild", "B");
+		String conn = Rstree.connect(webinf, "../rbuild", "B");
 		DatasetCfg.init(webinf);
-		RstreeDBHelper.setup(conn, true);
+		Rstree.setup(conn, true);
 
 		builder = new HtmlBuilder(template);
 		tier = new DoctreeTier(Port.echo)
@@ -101,7 +101,7 @@ class HtmlBuildTest {
 		docId = ((DoctreeResp) tier.handle(imp, ody).body(0)).doc.docId;
 		tier.importer().await();
 
-		picture = tier.db().res.dir("ody", docId).list()[0];
+		picture = tier.rstDbHlp().res.dir("ody", docId).list()[0];
 	}
 
 	@Test

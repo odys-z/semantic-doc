@@ -30,7 +30,7 @@ import io.odysz.semantic.meta.AutoSeqMeta;
 import io.odysz.semantic.util.DAHelper;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.x.SemanticException;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocNodeMeta;
 import io.oz.sdoc.docx.S_DocsMeta;
 import io.oz.sdoc.tier.DoctreeReq;
@@ -79,7 +79,7 @@ class DoctreeDBUpgradeTest {
 	@Test
 	void upgrade() throws Exception {
 		File dir = fresh(vol);
-		DATranscxt fx = fixture("fixture.U", new File(dir, RstreeDBHelper.dbfile), ddlDocs012, ddlNodes010,
+		DATranscxt fx = fixture("fixture.U", new File(dir, Rstree.dbfile), ddlDocs012, ddlNodes010,
 				new AutoSeqMeta().ddlSqlite);
 		fx.insert("s_docs", robot)
 			.nv("docId", "U.0001").nv("synode", "U").nv("title", "Old doc").nv("creator", "ody")
@@ -108,15 +108,15 @@ class DoctreeDBUpgradeTest {
 		int pg = DoctreeDBUpgrade.pgSize;
 		DoctreeDBUpgrade.pgSize = 2;
 		String conn;
-		try { conn = RstreeDBHelper.connect(webinf, vol, "U", picks); }
+		try { conn = Rstree.connect(webinf, vol, "U", picks); }
 		finally { DoctreeDBUpgrade.pgSize = pg; }
 
 		// the old file is kept as a backup
-		File[] baks = dir.listFiles((d, n) -> n.startsWith(RstreeDBHelper.dbfile + ".") && n.endsWith(".bak"));
+		File[] baks = dir.listFiles((d, n) -> n.startsWith(Rstree.dbfile + ".") && n.endsWith(".bak"));
 		assertEquals(1, baks.length);
-		assertFalse(new File(dir, RstreeDBHelper.dbfile + ".new").exists());
+		assertFalse(new File(dir, Rstree.dbfile + ".new").exists());
 
-		RstreeDBHelper db = RstreeDBHelper.setup(conn, false);
+		Rstree db = Rstree.setup(conn, false);
 
 		// the current tables: new columns, renamed ones picked, nextNid dropped
 		Set<String> dcols = Connects.getMeta(conn, "s_docs").ftypes().keySet();
@@ -162,7 +162,7 @@ class DoctreeDBUpgradeTest {
 		assertEquals("2", seq(db.st, conn, "s_docs.docId"));
 
 		// upgraded once: connected again, the file isn't copied
-		RstreeDBHelper.connect(webinf, vol, "U", picks);
+		Rstree.connect(webinf, vol, "U", picks);
 		assertEquals(1, dir.listFiles((d, n) -> n.endsWith(".bak")).length);
 	}
 
@@ -170,7 +170,7 @@ class DoctreeDBUpgradeTest {
 	@Test
 	void upgradeFails() throws Exception {
 		File dir = fresh(volFail);
-		File dbf = new File(dir, RstreeDBHelper.dbfile);
+		File dbf = new File(dir, Rstree.dbfile);
 		DATranscxt fx = fixture("fixture.V", dbf,
 				"create table s_docs (docId varchar(32), synode varchar(12), title varchar(256), nextNid integer)",
 				// a node without a docId, now NOT NULL
@@ -180,12 +180,12 @@ class DoctreeDBUpgradeTest {
 		long size = dbf.length();
 
 		expectTrace("upgradeFails", "NOT NULL constraint failed: s_docnodes.docId");
-		String conn = RstreeDBHelper.connect(webinf, volFail, "V", picks);
+		String conn = Rstree.connect(webinf, volFail, "V", picks);
 
 		assertEquals(0, dir.listFiles((d, n) -> n.endsWith(".bak") || n.endsWith(".new")).length);
 		assertEquals(size, dbf.length());
 
-		SemanticException e = assertThrows(SemanticException.class, () -> RstreeDBHelper.setup(conn, false));
+		SemanticException e = assertThrows(SemanticException.class, () -> Rstree.setup(conn, false));
 		assertTrue(e.getMessage().contains("can't be upgraded"), e.getMessage());
 
 		AnsonMsg<? extends AnsonResp> m = new DoctreeTier(Port.echo).conn(conn, "V").handle(docs());
@@ -210,7 +210,7 @@ class DoctreeDBUpgradeTest {
 	@Test
 	void initsInPlace() throws Exception {
 		File dir = fresh(volInits);
-		DATranscxt fx = fixture("fixture.I", new File(dir, RstreeDBHelper.dbfile),
+		DATranscxt fx = fixture("fixture.I", new File(dir, Rstree.dbfile),
 				new S_DocsMeta().ddlSqlite, new S_DocNodeMeta().ddlSqlite, new AutoSeqMeta().ddlSqlite);
 		fx.insert("oz_autoseq", robot).nv("sid", "s_docs.docId").nv("seq", "3").nv("remarks", "by ShAutoKPrefix")
 			.post(fx.insert("s_docs", robot).nv("docId", "I.0001").nv("synode", "I"))
@@ -219,10 +219,10 @@ class DoctreeDBUpgradeTest {
 			.ins(fx.basictx());
 		Connects.removeSqlite("fixture.I");
 
-		String conn = RstreeDBHelper.connect(webinf, volInits, "I", picks);
+		String conn = Rstree.connect(webinf, volInits, "I", picks);
 		assertEquals(0, dir.listFiles((d, n) -> n.endsWith(".bak") || n.endsWith(".new")).length);
 
-		RstreeDBHelper db = RstreeDBHelper.setup(conn, false);
+		Rstree db = Rstree.setup(conn, false);
 		assertEquals("0", seq(db.st, conn, "s_docnodes.nid"));
 		assertEquals("3", seq(db.st, conn, "s_docs.docId"));
 
@@ -252,17 +252,17 @@ class DoctreeDBUpgradeTest {
 	@Test
 	void noPicks() throws Exception {
 		File dir = fresh(volNopicks);
-		File dbf = new File(dir, RstreeDBHelper.dbfile);
+		File dbf = new File(dir, Rstree.dbfile);
 		fixture("fixture.N", dbf, "create table s_docs (docId varchar(32), synode varchar(12), title varchar(256), nextNid integer)");
 		Connects.removeSqlite("fixture.N");
 		long size = dbf.length();
 
 		expectTrace("noPicks", "IOException: The tables of ... are of an earlier version, but there's no picking list to upgrade it.");
-		String conn = RstreeDBHelper.connect(webinf, volNopicks, "N", "src/test/res/no-such-picks.json");
+		String conn = Rstree.connect(webinf, volNopicks, "N", "src/test/res/no-such-picks.json");
 
 		assertEquals(0, dir.listFiles((d, n) -> n.endsWith(".bak") || n.endsWith(".new")).length);
 		assertEquals(size, dbf.length());
-		SemanticException e = assertThrows(SemanticException.class, () -> RstreeDBHelper.setup(conn, false));
+		SemanticException e = assertThrows(SemanticException.class, () -> Rstree.setup(conn, false));
 		assertTrue(e.getMessage().contains("no picking list"), e.getMessage());
 		assertTrue(e.getMessage().contains("no-such-picks.json"), e.getMessage());
 	}
@@ -274,7 +274,7 @@ class DoctreeDBUpgradeTest {
 	 * @return a basic transact builder (no semantics) for the rows
 	 */
 	static DATranscxt fixture(String conn, File dbf, String... ddls) throws Exception {
-		Connects.addSqlite(conn, dbf.getAbsolutePath(), RstreeDBHelper.smtcs);
+		Connects.addSqlite(conn, dbf.getAbsolutePath(), Rstree.smtcs);
 		for (String ddl : ddls)
 			Connects.commit(conn, robot, ddl);
 		return (DATranscxt) DATranscxt.getBasicTrans(conn);

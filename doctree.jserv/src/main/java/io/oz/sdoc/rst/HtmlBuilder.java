@@ -29,7 +29,7 @@ import io.odysz.semantics.IUser;
 import io.odysz.semantics.x.SemanticException;
 import io.oz.sdoc.DocResHelper;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 
 /**
  * Builds a doc's html package on the synode, RST -&gt; html, by Sphinx: the only step compiled
@@ -40,7 +40,7 @@ import io.oz.sdoc.docx.RstreeDBHelper;
  *     (conf.py, static/), the RST files, and media/ with the resources the files link;</li>
  * <li>sphinx-build -b html source html;</li>
  * <li>html is zipped as {@link DocResHelper#htmlzip(String, String)}, the doc's {@link SDocRef#htmlUri},
- *     with builtAt = now ({@link RstreeDBHelper#built(String, String, IUser)}).</li>
+ *     with builtAt = now ({@link Rstree#built(String, String, IUser)}).</li>
  * </ol>
  * The state of a doc's last build, {@link #state(String)}, is kept in memory: a build that
  * finished is told by the doc's builtAt, not earlier than its committedAt.
@@ -114,7 +114,7 @@ public class HtmlBuilder {
 	 * @param files the doc as RST files
 	 * @param usr who committed
 	 */
-	public synchronized void start(RstreeDBHelper db, SDocRef doc, ArrayList<RstFile> files, IUser usr) {
+	public synchronized void start(Rstree db, SDocRef doc, ArrayList<RstFile> files, IUser usr) {
 		states.put(doc.docId, new String[] { State.building, null });
 		last = worker.submit(() -> {
 			try {
@@ -145,7 +145,7 @@ public class HtmlBuilder {
 	 * @throws SemanticException the files can't be built, or sphinx-build failed: its output
 	 * @throws IOException sphinx-build can't be run, or files can't be written
 	 */
-	String build(RstreeDBHelper db, SDocRef doc, ArrayList<RstFile> files, IUser usr) throws Exception {
+	String build(Rstree db, SDocRef doc, ArrayList<RstFile> files, IUser usr) throws Exception {
 		if (db.res == null)
 			throw new SemanticException("The doc-tree db has no volume for building docs.");
 		if (!new File(template, "conf.py").isFile())

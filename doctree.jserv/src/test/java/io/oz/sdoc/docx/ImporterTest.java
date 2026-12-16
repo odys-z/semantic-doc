@@ -34,7 +34,7 @@ import io.odysz.semantics.x.SemanticException;
 import io.odysz.semantics.IUser;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.Block;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocNodeMeta;
 import io.oz.sdoc.docx.DocxNode;
 import io.oz.sdoc.docx.DocxWalker;
@@ -46,14 +46,14 @@ import io.oz.sdoc.tier.DoctreeTier;
  * c/import through the tier, on a fresh src/test/res/doctree.db, with the tricky blocks as the parser.
  */
 class ImporterTest {
-	/** connected by {@link RstreeDBHelper#connect(String, String, String)}, volume: src/test/res */
+	/** connected by {@link Rstree#connect(String, String, String)}, volume: src/test/res */
 	static String conn;
 	static final String webinf = "src/test/res/WEB-INF";
 	static final String docx = "src/test/res/tricky.docx";
 
 	static DoctreeTier tier;
 	/** set up once, with fresh tables; don't set up again, the docs imported by the tests would be dropped */
-	static RstreeDBHelper db;
+	static Rstree db;
 	static final JRobot robot = new JRobot();
 	/** the docx files' doc table, a stub of h_photos */
 	static DocRef album;
@@ -61,13 +61,13 @@ class ImporterTest {
 	@BeforeAll
 	static void init() throws Exception {
 		// a fresh db: force-drop doesn't reach oz_autoseq (semantic-DA's), whose sequence would go on
-		new File("src/test/res", RstreeDBHelper.dbfile).delete();
+		new File("src/test/res", Rstree.dbfile).delete();
 		Configs.init(webinf);
 		Connects.init(webinf);
-		conn = RstreeDBHelper.connect(webinf, "..", "T");
+		conn = Rstree.connect(webinf, "..", "T");
 		DatasetCfg.init(webinf);
 
-		db = RstreeDBHelper.setup(conn, true);
+		db = Rstree.setup(conn, true);
 
 		// the album, the docx files' records: any file for the fake parser
 		album = T_PhotoMeta.album(webinf, conn, "0001", "doc-a", "pom.xml", "0002", "x", "pom.xml", "0003", "media", "src/test/res/media.docx");
@@ -362,7 +362,7 @@ class ImporterTest {
 		dbf.delete();
 		Connects.addSqlite("doctree.stale", dbf.getAbsolutePath(), "semantics-doctree-stale.xml");
 
-		SemanticException e = assertThrows(SemanticException.class, () -> RstreeDBHelper.setup("doctree.stale", true));
+		SemanticException e = assertThrows(SemanticException.class, () -> Rstree.setup("doctree.stale", true));
 		assertTrue(e.getMessage().contains("expecting <smtc>fullpath2</smtc>"), e.getMessage());
 		assertTrue(e.getMessage().contains("WEB-INF/semantics-doctree.xml"), e.getMessage());
 	}

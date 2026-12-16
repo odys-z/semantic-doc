@@ -23,7 +23,6 @@ public class SDocRef extends DocRef {
 		public static final String failed = "failed";
 	}
 
-//	public String docId;
 	public String title;
 	public String creator;
 
@@ -31,8 +30,6 @@ public class SDocRef extends DocRef {
 	public String state;
 	/** why the import failed */
 	public String msg;
-//	/** the source docx, its record id in the doc table (h_photos); null if created in the editor */
-//	public String srcId;
 
 	/**
 	 * The built html package (RST -&gt; html, zipped): a local file path, null if never built.

@@ -12,10 +12,6 @@ import java.util.zip.ZipFile;
 
 import org.apache.commons.io.FileUtils;
 
-import io.odysz.anson.Anson;
-import io.odysz.semantic.meta.DocRef;
-import io.oz.sdoc.docx.DocxNode;
-
 /**
  * Resources (pictures/html-page) of the synode in the working copy
  * 

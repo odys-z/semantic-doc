@@ -29,11 +29,11 @@ import io.odysz.semantics.x.SemanticException;
 import io.odysz.transact.x.TransException;
 import io.odysz.semantic.meta.DocRef;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.IBlockParser;
 import io.oz.sdoc.docx.Importer;
 import io.oz.sdoc.puck.PuckNode;
-import io.oz.sdoc.puck.PucktreeDBHelper;
+import io.oz.sdoc.puck.Pucktree;
 import io.oz.sdoc.puck.ResPublisher;
 import io.oz.sdoc.rst.HtmlBuilder;
 
@@ -43,7 +43,7 @@ import io.oz.sdoc.rst.HtmlBuilder;
  * <p>The port is the app's, e.g. jserv-album's AlbumPort.doctree, so this lib
  * doesn't depend on the app's port enum. Its url must be {@link #url}.</p>
  *
- * <p>The working copy is in its own db ({@link RstreeDBHelper}), connection {@link #conn(String, String)},
+ * <p>The working copy is in its own db ({@link Rstree}), connection {@link #conn(String, String)},
  * set up at the first request.
  * Served: every action of {@link DoctreeReq.A}; {@link DoctreeReq.A#importDocx} with
  * {@link #importer(DocRef, IBlockParser)}. Tree changes are SemanticTree.onModifyTree()'s,
@@ -69,8 +69,8 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 	DocRef source;
 	IBlockParser parser;
 
-	/** created by {@link #db()} at the first request needing it */
-	RstreeDBHelper db;
+	/** created by {@link #rstDbHlp()} at the first request needing it */
+	Rstree rstDbHlp;
 	Importer importer;
 
 	/** the user of {@link #handle(DoctreeReq)}, without a session (tests), and of the db's logs */
@@ -82,10 +82,10 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 
 	/**
 	 * Configure the working copy. Its tables are created / upgraded at the first request
-	 * needing them ({@link #db()}), so a synode never editing doc trees keeps an empty db file,
+	 * needing them ({@link #rstDbHlp()}), so a synode never editing doc trees keeps an empty db file,
 	 * and a failure here never stops the synode.
 	 * 
-	 * @param conn connection of the doc-tree db, see {@link RstreeDBHelper#connect(String, String, String)}
+	 * @param conn connection of the doc-tree db, see {@link Rstree#connect(String, String, String)}
 	 * @param synode id of this synode, the prefix of doc ids
 	 * @return this
 	 */
@@ -114,39 +114,39 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 	 * @return null if not configured
 	 * @throws Exception
 	 */
-	public synchronized RstreeDBHelper db() throws Exception {
-		if (db == null && conn != null) {
-			db = RstreeDBHelper.setup(conn, false);
+	public synchronized Rstree rstDbHlp() throws Exception {
+		if (rstDbHlp == null && conn != null) {
+			rstDbHlp = Rstree.setup(conn, false);
 			if (parser != null)
-				importer = new Importer(conn, db, source, parser);
+				importer = new Importer(conn, rstDbHlp, source, parser);
 		}
-		return db;
+		return rstDbHlp;
 	}
 
 	public Importer importer() { return importer; }
 
 	/** the puck tree, the stories, in the same db: created by {@link #puck()} at the first request needing it */
-	PucktreeDBHelper puck;
+	Pucktree puckDbHlp;
 
 	/**
 	 * The puck tree of the working copy, set up at the first call.
 	 * 
 	 * @return null if not configured
 	 */
-	public synchronized PucktreeDBHelper puck() throws Exception {
-		if (puck == null && db() != null)
-			puck = PucktreeDBHelper.setup(conn, source);
-		return puck;
+	public synchronized Pucktree puck() throws Exception {
+		if (puckDbHlp == null && rstDbHlp() != null)
+			puckDbHlp = Pucktree.setup(conn, source);
+		return puckDbHlp;
 	}
 
 	/**
-	 * @return the tree the doc is of: the puck tree if it's a story, the rst tree otherwise
+	 * @return the semantic tree the doc: the puck tree or the rst tree.
 	 * @throws SemanticException the working copy isn't configured
 	 */
-	RstreeDBHelper tree(String docId) throws Exception {
-		if (db() == null)
+	Rstree tree(String docId) throws Exception {
+		if (rstDbHlp() == null)
 			throw new SemanticException("Doc-tree tier: the working copy isn't configured.");
-		return puck().doc(docId) != null ? puck : db;
+		return puck().doc(docId) != null ? puckDbHlp : rstDbHlp;
 	}
 
 	ResPublisher publisher;
@@ -229,7 +229,7 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 			else if (DoctreeReq.A.importDocx.equals(a))
 				rsp = importDocx(req, usr);
 			else if (DoctreeReq.A.tree.equals(a))
-				rsp = tree(req);
+				rsp = docTree(req);
 			else if (DoctreeReq.A.update.equals(a))
 				rsp = update(req);
 			else if (DoctreeReq.A.modify.equals(a))
@@ -267,24 +267,24 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 
 	/** r/docs: the docs' headers → docs (empty if the working copy isn't configured) */
 	DoctreeResp docs(DoctreeReq req) throws Exception {
-		return new DoctreeResp().docs(db() == null ? new ArrayList<SDocRef>() : db.docs());
+		return new DoctreeResp().docs(rstDbHlp() == null ? new ArrayList<SDocRef>() : rstDbHlp.docs());
 	}
 
 	/** c/import: the doc header (state parsing) at once; the nodes are parsed in the background → doc */
 	DoctreeResp importDocx(DoctreeReq req, IUser usr) throws Exception {
-		if (db() == null || importer == null)
+		if (rstDbHlp() == null || importer == null)
 			throw new SemanticException("Doc-tree tier: importing isn't configured.");
 		String title = req.doc == null ? null : req.doc.title;
 		return new DoctreeResp().doc(importer.start(synode, req.srcId, title, usr.uid()));
 	}
 
 	/** r/tree: the doc root {@link DoctreeReq#docId} with its subtree → doc, forest */
-	DoctreeResp tree(DoctreeReq req) throws Exception {
+	DoctreeResp docTree(DoctreeReq req) throws Exception {
 		SDocRef doc = doc(req);
 
 		// while importing (state parsing), the forest is empty; the client asks again
 		DoctreeResp rsp = new DoctreeResp().doc(doc);
-		rsp.forest(DatasetHelper.buildForest(db.nodes(req.docId), db.nodem.treeSemantics()));
+		rsp.forest(DatasetHelper.buildForest(rstDbHlp.nodes(req.docId), rstDbHlp.nodem.treeSemantics()));
 		rsp.root(null);
 		return rsp;
 	}
@@ -295,7 +295,7 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 		if (req.node == null || isblank(req.node.nid))
 			throw new SemanticException("Doc-tree tier: no node to save.");
 		req.node.docId = req.docId;
-		return new DoctreeResp().doc(db.update(req.node, robot));
+		return new DoctreeResp().doc(rstDbHlp.saveNode(req.node, robot));
 	}
 
 	/**
@@ -309,15 +309,15 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 		if (req.mod.op == TreeModify.Op.insert) {
 			// the new node is in the doc, whatever the client says
 			if (req.mod.nvs == null) req.mod.nvs = new ArrayList<String[]>();
-			req.mod.nvs.removeIf((nv) -> eq(nv[0], db.nodem.docId));
-			req.mod.nvs.add(new String[] { db.nodem.docId, req.docId });
+			req.mod.nvs.removeIf((nv) -> eq(nv[0], rstDbHlp.nodem.docId));
+			req.mod.nvs.add(new String[] { rstDbHlp.nodem.docId, req.docId });
 		}
 
-		AnDatasetResp r = new SemanticTree().onModifyTree(conn, db.nodem, req.mod, robot);
+		AnDatasetResp r = new SemanticTree().onModifyTree(conn, rstDbHlp.nodem, req.mod, robot);
 		if (r.rejected() == null)
-			db.dirty(req.docId, robot);
+			rstDbHlp.dirty(req.docId, robot);
 
-		DoctreeResp rsp = new DoctreeResp().doc(db.doc(req.docId));
+		DoctreeResp rsp = new DoctreeResp().doc(rstDbHlp.doc(req.docId));
 		rsp.root(r.root()).rejected(r.rejected()).newId(r.newId()).forest(r.forest());
 		return rsp;
 	}
@@ -326,21 +326,22 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 	/**
 	 * c/commit: the doc's work is finished → doc;
 	 * a doc tree's html package is built with its {@link DoctreeReq#rstFiles};
-	 * a story's page is committed by its tree, {@link PucktreeDBHelper#commit(String, IUser)}.
+	 * a story's page is committed by its tree, {@link Pucktree#commit(String, IUser)}.
 	 */
 	DoctreeResp commitDoc(DoctreeReq req, IUser usr) throws Exception {
-		RstreeDBHelper tree = tree(req.docId);
-		if (tree.doc(req.docId) == null)
+		Rstree treeHlp = tree(req.docId);
+		if (treeHlp.doc(req.docId) == null)
 			throw new SemanticException("Doc-tree tier: no such doc: %s", req.docId);
 
-		SDocRef doc = tree.commit(req.docId, robot);
+		SDocRef doc = treeHlp.commit(req.docId, robot);
 		DoctreeResp rsp = new DoctreeResp().doc(doc);
-		if (tree == puck)
+		if (treeHlp == puckDbHlp)
 			return rsp;
 
 		if (builder != null && !isNull(req.rstFiles)) {
-			builder.start(db, doc, req.rstFiles, usr);
-			rsp.build(builder.state(req.docId), null);
+			builder.start(rstDbHlp, doc, req.rstFiles, usr);
+			rsp.build = builder.state(req.docId);
+			rsp.buildlog = null;
 		}
 		else if (builder != null)
 			builder.forget(req.docId);
@@ -349,11 +350,11 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 
 	/** c/publish: publish the doc at html-service → doc, with pubpath */
 	DoctreeResp publish(DoctreeReq req, IUser usr) throws Exception {
-		if (db() == null || publisher == null)
+		if (rstDbHlp() == null || publisher == null)
 			throw new SemanticException("Doc-tree tier: publishing isn't configured.");
 
-		RstreeDBHelper tree = tree(req.docId);
-		if (builder != null && tree == db) {
+		Rstree treeHlp = tree(req.docId);
+		if (builder != null && treeHlp == rstDbHlp) {
 			SDocRef doc = doc(req);
 			String state = builder.state(req.docId);
 			if (eq(HtmlBuilder.State.building, state))
@@ -363,12 +364,12 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 					? "The doc's html build failed. " + builder.log(req.docId)
 					: "The doc's html isn't built since it's committed. Commit it again.");
 		}
-		return new DoctreeResp().doc(publisher.publish(tree, req.docId, usr));
+		return new DoctreeResp().doc(publisher.publish(treeHlp, req.docId, usr));
 	}
 
 	/** d/publish: the doc is no longer published → doc, without pubpath */
 	DoctreeResp unpublish(DoctreeReq req, IUser usr) throws Exception {
-		if (db() == null || publisher == null)
+		if (rstDbHlp() == null || publisher == null)
 			throw new SemanticException("Doc-tree tier: publishing isn't configured.");
 		return new DoctreeResp().doc(publisher.unpublish(tree(req.docId), req.docId, usr));
 	}
@@ -379,9 +380,9 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 	 */
 	DoctreeResp published() throws Exception {
 		ArrayList<SDocRef> pubs = new ArrayList<SDocRef>();
-		if (db() != null) {
+		if (rstDbHlp() != null) {
 			pubs.addAll(puck().published());
-			pubs.addAll(db.published());
+			pubs.addAll(rstDbHlp.published());
 		}
 		// the synode publishing them, e.g. reported by html-service's ResPathsTier
 		for (SDocRef d : pubs)
@@ -392,24 +393,24 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 
 	/** r/stories: the stories' headers → docs (empty if the working copy isn't configured) */
 	DoctreeResp stories(DoctreeReq req) throws Exception {
-		return new DoctreeResp().docs(puck() == null ? new ArrayList<SDocRef>() : puck.docs());
+		return new DoctreeResp().docs(puck() == null ? new ArrayList<SDocRef>() : puckDbHlp.docs());
 	}
 
 	/** r/page: the story's page → doc, page */
 	DoctreeResp page(DoctreeReq req) throws Exception {
 		if (puck() == null)
 			throw new SemanticException("Doc-tree tier: the working copy isn't configured.");
-		PuckNode page = puck.stories.page(req.docId);
+		PuckNode page = puckDbHlp.stories.page(req.docId);
 		if (page == null)
 			throw new SemanticException("Doc-tree tier: no such story: %s", req.docId);
-		return new DoctreeResp().doc(puck.doc(req.docId)).page(page);
+		return new DoctreeResp().doc(puckDbHlp.doc(req.docId)).page(page);
 	}
 
 	/** u/page: save the story's page, {@link DoctreeReq#puckpage}; docId null: a new story → doc */
 	DoctreeResp savePage(DoctreeReq req, IUser usr) throws Exception {
 		if (puck() == null)
 			throw new SemanticException("Doc-tree tier: the working copy isn't configured.");
-		return new DoctreeResp().doc(puck.stories.save(synode, req.docId, req.puckpage, usr));
+		return new DoctreeResp().doc(puckDbHlp.stories.save(synode, req.docId, req.puckpage, usr));
 	}
 
 
@@ -417,16 +418,18 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 	DoctreeResp build(DoctreeReq req) throws Exception {
 		SDocRef doc = doc(req);
 		DoctreeResp rsp = new DoctreeResp().doc(doc);
-		if (builder != null)
-			rsp.build(builder.state(req.docId), builder.log(req.docId));
+		if (builder != null) {
+			rsp.build = builder.state(req.docId);
+			rsp.buildlog = builder.log(req.docId);
+		}
 		return rsp;
 	}
 
 	/** the doc of the request; the working copy must be configured */
 	SDocRef doc(DoctreeReq req) throws Exception {
-		if (db() == null)
+		if (rstDbHlp() == null)
 			throw new SemanticException("Doc-tree tier: the working copy isn't configured.");
-		SDocRef doc = db.doc(req.docId);
+		SDocRef doc = rstDbHlp.doc(req.docId);
 		if (doc == null)
 			throw new SemanticException("Doc-tree tier: no such doc: %s", req.docId);
 		return doc;

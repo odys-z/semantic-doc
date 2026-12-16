@@ -33,7 +33,7 @@ import io.odysz.semantic.jserv.x.SsException;
 import io.odysz.semantic.jsession.ISessionVerifier;
 import io.odysz.semantic.tier.docs.Docs206;
 import io.odysz.semantics.IUser;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.DocxWalker;
 import io.oz.sdoc.docx.T_PhotoMeta;
@@ -54,13 +54,13 @@ class Doctree206ServTest {
 
 	@BeforeAll
 	static void init() throws Exception {
-		new File("src/test/res/r206", RstreeDBHelper.dbfile).delete();
+		new File("src/test/res/r206", Rstree.dbfile).delete();
 		AnsonMsg.understandPorts(Port.echo); // the app's ports, for parsing anson64
 		Configs.init(webinf);
 		Connects.init(webinf);
-		String conn = RstreeDBHelper.connect(webinf, "../r206", "R");
+		String conn = Rstree.connect(webinf, "../r206", "R");
 		DatasetCfg.init(webinf);
-		RstreeDBHelper.setup(conn, true);
+		Rstree.setup(conn, true);
 
 		sessions.put("ss-ody", user("ody"));
 		sessions.put("ss-zsu", user("zsu"));
@@ -75,7 +75,7 @@ class Doctree206ServTest {
 		docId = ((DoctreeResp) tier.handle(imp, sessions.get("ss-ody")).body(0)).doc.docId;
 		tier.importer().await();
 
-		png = Files.readAllBytes(tier.db().res.file("ody", docId, "image1.png").toPath());
+		png = Files.readAllBytes(tier.rstDbHlp().res.file("ody", docId, "image1.png").toPath());
 		assertTrue(png.length > 20);
 
 		serv = new Doctree206Serv(Port.echo, tier) {

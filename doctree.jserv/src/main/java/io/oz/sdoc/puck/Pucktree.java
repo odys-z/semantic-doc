@@ -7,21 +7,21 @@ import io.odysz.semantic.meta.DocRef;
 import io.odysz.semantics.IUser;
 import io.odysz.transact.x.TransException;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocNodeMeta;
 import io.oz.sdoc.docx.S_DocsMeta;
 
 /**
- * The puck tree's working copy, the same db as the rst tree's ({@link RstreeDBHelper}), with the
- * headers in s_stories ({@link S_StoriesMeta}): the methods both trees have are answered from
- * there, by {@link #stories}, so publishing ({@link ResPublisher}) is the same for both.
+ * The puck tree's model layer, the same as the rst tree's ({@link Rstree}). The
+ * headers is in s_stories ({@link S_StoriesMeta}).
+ * Publishing ({@link ResPublisher}) is the same for both.
  */
-public class PucktreeDBHelper extends RstreeDBHelper {
+public class Pucktree extends Rstree {
 
 	/** the stories' tables */
 	public final StoryPages stories;
 
-	PucktreeDBHelper(String conn, S_DocsMeta docm, S_DocNodeMeta nodem, S_StoriesMeta storym, S_StoryNodesMeta snodem)
+	Pucktree(String conn, S_DocsMeta docm, S_DocNodeMeta nodem, S_StoriesMeta storym, S_StoryNodesMeta snodem)
 			throws Exception {
 		super(conn, docm, nodem, storym, snodem);
 		stories = new StoryPages(conn, st, res, robot, storym, snodem);
@@ -29,12 +29,12 @@ public class PucktreeDBHelper extends RstreeDBHelper {
 
 	/**
 	 * The puck tree of the doc-tree db, its tables set up as the rst tree's, by
-	 * {@link RstreeDBHelper#setup(String, boolean)}.
+	 * {@link Rstree#setup(String, boolean)}.
 	 *
-	 * @param conn see {@link RstreeDBHelper#connect(String, String, String)}
+	 * @param conn see {@link Rstree#connect(String, String, String)}
 	 * @return the db
 	 */
-	public static PucktreeDBHelper setup(String conn) throws Exception {
+	public static Pucktree setup(String conn) throws Exception {
 		return setup(conn, null);
 	}
 
@@ -42,9 +42,9 @@ public class PucktreeDBHelper extends RstreeDBHelper {
 	 * @param album the doc table of the media, see {@link StoryPages#album}
 	 * @see #setup(String)
 	 */
-	public static PucktreeDBHelper setup(String conn, DocRef album) throws Exception {
-		RstreeDBHelper.setup(conn, false);
-		PucktreeDBHelper db = new PucktreeDBHelper(conn, new S_DocsMeta(conn), new S_DocNodeMeta(conn),
+	public static Pucktree setup(String conn, DocRef album) throws Exception {
+		Rstree.setup(conn, false);
+		Pucktree db = new Pucktree(conn, new S_DocsMeta(conn), new S_DocNodeMeta(conn),
 				new S_StoriesMeta(conn), new S_StoryNodesMeta(conn));
 		db.stories.album(album);
 		return db;

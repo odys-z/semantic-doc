@@ -20,7 +20,7 @@ import io.odysz.semantic.jserv.x.SsException;
 import io.odysz.semantics.IUser;
 import io.oz.sdoc.DocResHelper;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.tier.DoctreeReq.A;
 
 /**
@@ -96,7 +96,7 @@ public class Doctree206Serv extends ServPort<DoctreeReq> {
 				return;
 			}
 
-			RstreeDBHelper db = tier.db();
+			Rstree db = tier.rstDbHlp();
 			SDocRef doc = db == null || db.res == null ? null : db.doc(r.docId);
 			if (doc == null) {
 				resp.sendError(HttpServletResponse.SC_NOT_FOUND);

@@ -38,7 +38,7 @@ import io.oz.sdoc.docx.Outliner.Outline;
  */
 public class Importer {
 
-	final RstreeDBHelper db;
+	final Rstree db;
 	final String conn;
 	/** the doc table of the docx files, {@link DocRef#docm}, e.g. h_photos' meta */
 	final DocRef source;
@@ -55,7 +55,7 @@ public class Importer {
 	 * @param source the doc table of the docx files, {@link DocRef#docm}, e.g. h_photos' meta
 	 * @param parser e.g. {@link DocxWalker#blocks(String)}
 	 */
-	public Importer(String conn, RstreeDBHelper db, DocRef source, IBlockParser parser) {
+	public Importer(String conn, Rstree db, DocRef source, IBlockParser parser) {
 		this.conn = conn;
 		this.db = db;
 		this.source = mustnonull(source, "The docx source, the doc table's DocRef, is required by the importer.");
