@@ -353,8 +353,8 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 		if (rstDbHlp() == null || publisher == null)
 			throw new SemanticException("Doc-tree tier: publishing isn't configured.");
 
-		Rstree treeHlp = tree(req.docId);
-		if (builder != null && treeHlp == rstDbHlp) {
+		Rstree treeModel = tree(req.docId);
+		if (builder != null && treeModel == rstDbHlp) {
 			SDocRef doc = doc(req);
 			String state = builder.state(req.docId);
 			if (eq(HtmlBuilder.State.building, state))
@@ -364,7 +364,7 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 					? "The doc's html build failed. " + builder.log(req.docId)
 					: "The doc's html isn't built since it's committed. Commit it again.");
 		}
-		return new DoctreeResp().doc(publisher.publish(treeHlp, req.docId, usr));
+		return new DoctreeResp().doc(publisher.publish(treeModel, req.docId, usr));
 	}
 
 	/** d/publish: the doc is no longer published → doc, without pubpath */
