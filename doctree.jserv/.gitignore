@@ -18,3 +18,4 @@ RemoteSystemsTempFiles
 /src/test/res/upgrade-nopicks/
 /src/test/res/story/*
 !/src/test/res/story/.keep
+/src/test/res/move/

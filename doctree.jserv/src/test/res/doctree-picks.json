@@ -14,7 +14,13 @@
       "mark": "DB-PICKING-0.8.2 s_docs.template",
       "tabl": "s_docs", "col": "template", "names": ["template"],
       "dflt": "rtd-0.8",
-      "when": { "type": "io.oz.syn.dbpicks.DbLogic", "op": "isNotnull", "l": "builtAt" } }
+      "when": { "type": "io.oz.syn.dbpicks.DbLogic", "op": "isNotnull", "l": "builtAt" } },
+    { "type": "io.oz.syn.dbpicks.DbPick",
+      "mark": "DB-PICKING-0.8.5 s_docs.htmlUri",
+      "tabl": "s_docs", "col": "htmlUri", "conv": "volume-uri" },
+    { "type": "io.oz.syn.dbpicks.DbPick",
+      "mark": "DB-PICKING-0.8.5 s_stories.htmlUri",
+      "tabl": "s_stories", "col": "htmlUri", "conv": "volume-uri" }
   ],
   "inits": [
     { "type": "io.oz.syn.dbpicks.DbInitRow",

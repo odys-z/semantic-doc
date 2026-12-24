@@ -23,6 +23,7 @@ import io.odysz.semantic.jprotocol.AnsonMsg.MsgCode;
 import io.odysz.semantic.jprotocol.AnsonMsg.Port;
 import io.odysz.semantic.jprotocol.AnsonResp;
 import io.odysz.semantic.jserv.JRobot;
+import io.odysz.semantic.util.DAHelper;
 import io.odysz.semantics.IUser;
 import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.htmlsrv.HtmlPubReq;
@@ -83,7 +84,8 @@ class HtmlBuildTest {
 		AnsonMsg.understandPorts(Port.echo);
 		Configs.init(webinf);
 		Connects.init(webinf);
-		String conn = Rstree.connect(webinf, "../rbuild", "B");
+		System.setProperty("VOLUME_BUILD", "../rbuild");
+		String conn = Rstree.connect(webinf, "../rbuild", "B", null, "$VOLUME_BUILD");
 		DatasetCfg.init(webinf);
 		Rstree.setup(conn, true);
 
@@ -134,6 +136,12 @@ class HtmlBuildTest {
 		// the template's id, of its manifest.json
 		assertEquals("rtd-0.8", built.doc.template);
 		assertTrue(built.doc.builtAt.compareTo(built.doc.committedAt) >= 0);
+
+		// recorded in the volume, answered as a file
+		Rstree db = tier.rstDbHlp();
+		assertEquals("$VOLUME_BUILD/ody/doctree.html/" + docId + ".zip",
+				DAHelper.getValstr(db.st, "doctree.B", db.docm, db.docm.htmlUri, db.docm.pk, docId));
+		assertTrue(new File(built.doc.htmlUri).isAbsolute(), built.doc.htmlUri);
 
 		// the package: the pages, the picture and the theme
 		HashSet<String> entries = new HashSet<String>();

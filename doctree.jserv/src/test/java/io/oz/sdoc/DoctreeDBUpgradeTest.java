@@ -88,7 +88,7 @@ class DoctreeDBUpgradeTest {
 				.nv("docId", "U.0002").nv("synode", "U").nv("title", "Old doc 2").nv("creator", "admin")
 				.nv("state", "ready").nv("refId", "U,0401").nv("nextNid", "1").nv("dirty", "0")
 				// built: the template picked is the default (DB-PICKING-0.8.2 s_docs.template, when builtAt is not null)
-				.nv("htmlUri", "U.0002.zip").nv("builtAt", "2026-11-12 10:00:00"))
+				.nv("htmlUri", new File(dir, "admin/doctree.html/U.0002.zip").getAbsolutePath()).nv("builtAt", "2026-11-12 10:00:00"))
 			.post(fx.insert("s_docnodes", robot)
 				.nv("nid", "U.0001").nv("docId", "U.0001").nv("sort", "1").nv("fullpath", "U.0001")
 				.nv("kind", "doc").nv("ptext", "Old doc"))
@@ -108,7 +108,8 @@ class DoctreeDBUpgradeTest {
 		int pg = DoctreeDBUpgrade.pgSize;
 		DoctreeDBUpgrade.pgSize = 2;
 		String conn;
-		try { conn = Rstree.connect(webinf, vol, "U", picks); }
+		System.setProperty("VOLUME_UPGRADE", dir.getAbsolutePath());
+		try { conn = Rstree.connect(webinf, vol, "U", picks, "$VOLUME_UPGRADE"); }
 		finally { DoctreeDBUpgrade.pgSize = pg; }
 
 		// the old file is kept as a backup
@@ -140,6 +141,12 @@ class DoctreeDBUpgradeTest {
 		assertNull(docs.get(0).template);   // never built: null
 		assertEquals("rtd-0.8", docs.get(1).template); // built before the column
 
+		// the html package's path, converted into the volume (DB-PICKING-0.8.5 s_docs.htmlUri)
+		assertEquals("$VOLUME_UPGRADE/admin/doctree.html/U.0002.zip",
+				DAHelper.getValstr(db.st, conn, db.docm, db.docm.htmlUri, db.docm.pk, "U.0002"));
+		assertEquals(new File(dir, "admin/doctree.html/U.0002.zip").getCanonicalFile(),
+				new File(docs.get(1).htmlUri).getCanonicalFile());
+
 		AnResultset rs = db.nodes("U.0001");
 		assertEquals(3, rs.total());
 		rs.next();
@@ -162,7 +169,7 @@ class DoctreeDBUpgradeTest {
 		assertEquals("2", seq(db.st, conn, "s_docs.docId"));
 
 		// upgraded once: connected again, the file isn't copied
-		Rstree.connect(webinf, vol, "U", picks);
+		Rstree.connect(webinf, vol, "U", picks, "$VOLUME_UPGRADE");
 		assertEquals(1, dir.listFiles((d, n) -> n.endsWith(".bak")).length);
 	}
 

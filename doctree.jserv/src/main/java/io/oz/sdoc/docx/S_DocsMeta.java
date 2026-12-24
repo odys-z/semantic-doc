@@ -67,7 +67,7 @@ public class S_DocsMeta extends SemanticTableMeta {
 			+ "  " + state   + " varchar(8),           -- parsing, ready, failed\n"
 			+ "  " + msg     + " text,\n"
 			+ "  " + refId   + " varchar(64),          -- the docx's record id in h_photos\n"
-			+ "  " + htmlUri + " varchar(512),\n"
+			+ "  " + htmlUri + " varchar(512),\n" // DB-PICKING-0.8.5 s_docs.htmlUri
 			+ "  " + builtAt + " varchar(24),\n"
 			+ "  " + builtBy + " varchar(32),\n"
 			+ "  " + template + " varchar(64),         -- template id of the html package, e.g. rtd-0.8\n"

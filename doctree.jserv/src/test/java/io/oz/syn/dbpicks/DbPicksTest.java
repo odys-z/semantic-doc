@@ -31,6 +31,10 @@ class DbPicksTest {
 		assertEquals("oz_autoseq", seq.tabl);
 		assertEquals("s_docnodes.nid", seq.nvs.get(0)[1]);
 
+		assertEquals(DbPick.volumeUri, picks.pick("s_docs", "htmlUri").conv);
+		assertEquals(DbPick.volumeUri, picks.pick("s_stories", "htmlUri").conv);
+		assertNull(picks.pick("s_docs", "template").conv);
+
 		for (DbPick p : picks.picks)
 			assertTrue(p.mark.startsWith(DbPicks.mark), p.mark);
 		for (DbInitRow r : picks.inits)

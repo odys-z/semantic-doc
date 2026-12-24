@@ -31,7 +31,7 @@ public class S_StoriesMeta extends SemanticTableMeta {
 	 * editor only ({@link PuckNode#refs}); null: none.
 	 */
 	public final String refs;
-	/** the committed page, &lt;volume&gt;/&lt;uid&gt;/doctree.html/&lt;storyId&gt;.page.json */
+	/** uri of the committed page, $VOLUME_HOME/&lt;uid&gt;/doctree.html/&lt;storyId&gt;.page.json */
 	public final String htmlUri;
 	/** time of htmlUri */
 	public final String builtAt;
@@ -77,7 +77,7 @@ public class S_StoriesMeta extends SemanticTableMeta {
 			+ "  " + viewer   + " varchar(16),          -- the viewer bundle, e.g. story-0.1\n"
 			+ "  " + cover    + " varchar(64),          -- io_oz_synuid of the cover media\n"
 			+ "  " + refs     + " text,                 -- h_photos pid -> Puck block ids, Anson json\n" // IGNORE-PICKING-0.8.3 s_stories.refs -- new column, null by the DDL; rebuilt from the story's blocks at its next save (fromPuck())
-			+ "  " + htmlUri  + " varchar(512),         -- the committed page\n"
+			+ "  " + htmlUri  + " varchar(512),         -- the committed page\n" // DB-PICKING-0.8.5 s_stories.htmlUri
 			+ "  " + builtAt  + " varchar(24),\n"
 			+ "  " + builtBy  + " varchar(32),\n"
 			+ "  " + pubpath  + " varchar(32),          -- url path at html-service\n"

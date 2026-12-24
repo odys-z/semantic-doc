@@ -12,9 +12,16 @@ import java.util.zip.ZipFile;
 
 import org.apache.commons.io.FileUtils;
 
+import io.odysz.common.EnvPath;
+import io.odysz.transact.sql.parts.ExtFilePaths;
+
 /**
  * Resources (pictures/html-page) of the synode in the working copy
- * 
+ *
+ * <p>Files are recorded as the ext-files' uris (semantic.DA's ShExtFilev2), i. e. in the synode's volume,
+ * e.g. $VOLUME_HOME/ody/doctree.html/X.000A.zip, composed and resolved by {@link ExtFilePaths}. The volume
+ * can be moved: only its environment variable, of settings.json, changes.</p>
+ *
  * @author ody
  */
 public class DocResHelper {
@@ -23,11 +30,50 @@ public class DocResHelper {
 
 	final File volume;
 
+	/** the root of the uris, the volume's variable, e.g. "$VOLUME_HOME", as args[0] of ShExtFilev2 */
+	final String volroot;
+	/** absolute path, what a relative volume is relative to */
+	final String webinf;
+
 	/**
+	 * @param webinf absolute path of WEB-INF
 	 * @param volume the folder of the doc-tree db
+	 * @param volroot the volume's variable, e.g. "$VOLUME_HOME", or the folder if there isn't one
 	 */
-	public DocResHelper(String volume) {
-		this.volume = new File(volume);
+	public DocResHelper(String webinf, String volume, String volroot) {
+		this.webinf  = webinf;
+		this.volume  = new File(volume);
+		this.volroot = volroot;
+	}
+
+	/**
+	 * The uri to be recorded (htmlUri) of a file in {@link #htmlfolder}.
+	 *
+	 * <p>ISSUE overhaul-transact-da #1, #5 (semantic-jserv/issues/overhaul-transact-da.md): only the uri is
+	 * composed here, the file is still written by java.io / nio at the path of {@link #htmlzip(String, String)},
+	 * until semantic.transact provides a virtual file system. The uris recorded are already of its form.</p>
+	 *
+	 * @param uid the doc's creator
+	 * @param html {@link #htmlzip(String, String)} or {@link #storypage(String, String)}
+	 * @return e.g. $VOLUME_HOME/ody/doctree.html/X.000A.zip
+	 * @since 0.1.8
+	 */
+	public String dburi(String uid, File html) {
+		return new ExtFilePaths(volroot, html.getName(), null)
+				.prefix(uid + "/" + htmlfolder)
+				.dburi(true);
+	}
+
+	/**
+	 * Resolve a recorded htmlUri, in the volume where it is now. Absolute paths recorded before 0.1.8 are
+	 * converted when the db is connected, by {@link DoctreeDBUpgrade}.
+	 *
+	 * @param dburi see {@link #dburi(String, File)}
+	 * @return the absolute path; null or blank as it is
+	 * @since 0.1.8
+	 */
+	public String resolve(String dburi) {
+		return isblank(dburi) ? dburi : ExtFilePaths.decodeUri(webinf, dburi);
 	}
 
 	/**

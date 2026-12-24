@@ -191,7 +191,7 @@ public class HtmlBuilder {
 		zip(html, tmp);
 		Files.move(tmp, zip.toPath(), StandardCopyOption.REPLACE_EXISTING);
 
-		db.built(doc.docId, zip.getAbsolutePath(), templateId, usr);
+		db.built(doc.docId, db.res.dburi(uid, zip), templateId, usr);
 		Utils.logi("[HtmlBuilder] built doc %s -> %s", doc.docId, zip.getAbsolutePath());
 		return log;
 	}

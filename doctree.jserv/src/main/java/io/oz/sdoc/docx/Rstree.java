@@ -9,6 +9,7 @@ import java.util.HashMap;
 
 import org.apache.commons.io.FilenameUtils;
 
+import io.odysz.common.EnvPath;
 import io.odysz.common.Utils;
 import io.odysz.module.rs.AnResultset;
 import io.odysz.semantic.DASemantics.SemanticHandler;
@@ -25,6 +26,7 @@ import io.odysz.transact.sql.parts.condition.Condit;
 import io.odysz.transact.sql.parts.condition.Funcall;
 import io.odysz.transact.x.TransException;
 import io.odysz.semantic.meta.DocRef;
+import io.odysz.semantic.meta.SemanticTableMeta;
 import io.oz.sdoc.DocResHelper;
 import io.oz.sdoc.DoctreeDBUpgrade;
 import io.oz.sdoc.SDocRef;
@@ -69,8 +71,8 @@ public class Rstree {
 	/** the docs' resource files, beside the db file; null if not connected by {@link #connect(String, String, String)} */
 	public final DocResHelper res;
 
-	/** conn id: folder of its db file, by {@link #connect(String, String, String)} */
-	static final HashMap<String, String> volumes = new HashMap<String, String>();
+	/** conn id: the files beside its db file, by {@link #connect(String, String, String, String, String)} */
+	static final HashMap<String, DocResHelper> volumes = new HashMap<String, DocResHelper>();
 
 	/** conn id: why its db file couldn't be upgraded, by {@link #connect(String, String, String, String)} */
 	static final HashMap<String, String> upgradeErrors = new HashMap<String, String>();
@@ -81,7 +83,7 @@ public class Rstree {
 	protected Rstree(String conn, S_DocsMeta docm, S_DocNodeMeta nodem,
 			S_StoriesMeta storym, S_StoryNodesMeta snodem) throws Exception {
 		this.conn = conn;
-		this.res = volumes.containsKey(conn) ? new DocResHelper(volumes.get(conn)) : null;
+		this.res = volumes.get(conn);
 		this.docm = docm;
 		this.nodem = nodem;
 		this.st = new DATranscxt(conn);
@@ -129,9 +131,31 @@ public class Rstree {
 	 * @since 0.1.4
 	 */
 	public static String connect(String webinf, String volume, String synode, String picks) throws Exception {
+		return connect(webinf, volume, synode, picks, null);
+	}
+
+	/**
+	 * Connect the doc-tree db as {@link #connect(String, String, String, String)}, with the docs' html files
+	 * recorded in the volume's variable, as the ext-files of the synode (semantics.xml, ef2.0).
+	 *
+	 * @param volroot the volume's variable, "$" + settings.json's vol_name, e.g. "$VOLUME_HOME", already
+	 * set to volume; null: the files are recorded by their absolute paths
+	 * @return conn id, "doctree." + synode
+	 * @since 0.1.8
+	 */
+	public static String connect(String webinf, String volume, String synode, String picks, String volroot) throws Exception {
 		String volpath = FilenameUtils.concat(new File(webinf).getAbsolutePath(), volume);
 		String dbpath = FilenameUtils.concat(volpath, dbfile);
 		String conn = "doctree." + synode;
+
+		String absinf = new File(webinf).getAbsolutePath();
+		if (volroot != null && !new File(EnvPath.decodeUri(absinf, volroot)).equals(new File(volpath))) {
+			Utils.warn("[Rstree] %s is %s, not the volume, %s: the docs' html files are recorded by absolute paths.",
+					volroot, EnvPath.decodeUri(absinf, volroot), volpath);
+			volroot = null;
+		}
+		DocResHelper res = new DocResHelper(absinf, volpath, volroot == null ? volpath : volroot);
+		volumes.put(conn, res);
 
 		upgradeErrors.remove(conn);
 		picklists.remove(conn);
@@ -141,8 +165,9 @@ public class Rstree {
 				Utils.warn("[DoctreeDBHelper] No picking list: %s", picks);
 			else if (picklist != null)
 				picklists.put(conn, picklist);
-			DoctreeDBUpgrade.upgrade(conn, dbpath, smtcs, picklist, new S_DocsMeta(), new S_DocNodeMeta(),
-					new S_StoriesMeta(), new S_StoryNodesMeta());
+			SemanticTableMeta[] metas = new SemanticTableMeta[] {
+					new S_DocsMeta(), new S_DocNodeMeta(), new S_StoriesMeta(), new S_StoryNodesMeta() };
+			DoctreeDBUpgrade.upgrade(conn, dbpath, smtcs, picklist, volroot, metas);
 		}
 		catch (Exception e) {
 			e.printStackTrace();
@@ -152,7 +177,6 @@ public class Rstree {
 		}
 
 		Connects.addSqlite(conn, dbpath, smtcs);
-		volumes.put(conn, volpath);
 		return conn;
 	}
 
@@ -267,7 +291,7 @@ public class Rstree {
 		SDocRef d = new SDocRef(rs.getString(docm.pk), rs.getString(docm.title), rs.getString(docm.creator));
 		d.state   = rs.getString(docm.state);
 		d.msg     = rs.getString(docm.msg);
-		d.htmlUri = rs.getString(docm.htmlUri);
+		d.htmlUri = res == null ? rs.getString(docm.htmlUri) : res.resolve(rs.getString(docm.htmlUri));
 		d.builtAt = rs.getString(docm.builtAt);
 		d.builtBy = rs.getString(docm.builtBy);
 		// a db created before 0.1.3 has no such column, until upgraded
@@ -338,7 +362,7 @@ public class Rstree {
 
 	/**
 	 * The doc's html package is (re)built: htmlUri, builtAt = now, builtBy, template.
-	 * @param htmlUri the zip's local path, see {@link SDocRef#htmlUri}
+	 * @param htmlUri the zip's uri in the volume, see {@link DocResHelper#dburi(String, File)}
 	 * @param template id of the template it was built with, see {@link SDocRef#template}
 	 * @return the doc's header
 	 */

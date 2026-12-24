@@ -1,5 +1,6 @@
 package io.oz.sdoc;
 
+import static io.odysz.common.LangExt.isblank;
 import static io.odysz.semantic.meta.SemanticTableMeta.setupSqliTables;
 
 import java.io.File;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.Set;
 
+import io.odysz.common.EnvPath;
 import io.odysz.common.Utils;
 import io.odysz.module.rs.AnResultset;
 import io.odysz.semantic.DATranscxt;
@@ -23,6 +25,7 @@ import io.odysz.semantic.util.DAHelper;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.meta.TableMeta;
 import io.odysz.transact.sql.Query;
+import io.odysz.transact.sql.parts.Logic.op;
 import io.odysz.transact.sql.parts.condition.ExprPart;
 import io.odysz.transact.sql.parts.condition.Funcall;
 import io.odysz.transact.x.TransException;
@@ -56,6 +59,9 @@ import io.oz.syn.dbpicks.DbPicks;
  * <p>The records the current version needs ({@link DbPicks#inits}) are inserted if missing by
  * {@link #inits(DATranscxt, String, DbPicks)}, when the db is set up, whether it was copied or not.</p>
  *
+ * <p>Values are converted while copied, by the picks' {@link DbPick#conv}, e.g. absolute file paths into uris in
+ * the volume; a db with such values is copied even if its columns are the same.</p>
+ *
  * <p>Nodes keep their ids: those of an earlier version (docId + '.' + n, the doc root: the docId)
  * never equal an auto key, which has no '.'.</p>
  *
@@ -81,11 +87,13 @@ public class DoctreeDBUpgrade {
 	 * @param dbpath the db file; nothing is done if there is none (a new db)
 	 * @param smtcs the semantics of the db, e.g. {@link Rstree#smtcs}
 	 * @param picks null: none, a db needing to be copied isn't upgraded
+	 * @param volroot the volume's variable, e.g. "$VOLUME_HOME", for the picks' {@link DbPick#conv}; null: no
+	 * value is converted
 	 * @param metas the tables of the current version, with ddlSqlite
 	 * @return the backup of the old file; null if not copied
 	 * @throws Exception the old file is kept as it is, the new one deleted
 	 */
-	public static File upgrade(String conn, String dbpath, String smtcs, DbPicks picks,
+	public static File upgrade(String conn, String dbpath, String smtcs, DbPicks picks, String volroot,
 			SemanticTableMeta... metas) throws Exception {
 		File db = new File(dbpath);
 		if (!db.isFile() || db.length() == 0)
@@ -101,7 +109,8 @@ public class DoctreeDBUpgrade {
 			Connects.addSqlite(neu, nf.getAbsolutePath(), smtcs);
 			setupSqliTables(neu, false, metas);
 
-			if (!differs(old, neu, metas))
+			DATranscxt sto = (DATranscxt) DATranscxt.getBasicTrans(old);
+			if (!differs(old, neu, metas) && !unconverted(sto, old, picks, volroot))
 				return null;
 
 			// without the picks, renamed columns would be lost
@@ -109,12 +118,11 @@ public class DoctreeDBUpgrade {
 				throw new IOException(String.format(
 					"The tables of %s are of an earlier version, but there's no picking list to upgrade it.", dbpath));
 
-			DATranscxt sto = (DATranscxt) DATranscxt.getBasicTrans(old);
 			DATranscxt stn = new DATranscxt(neu);
 
 			ArrayList<String> tables = new ArrayList<String>();
 			for (SemanticTableMeta m : metas)
-				if (copy(sto, old, stn, neu, m, picks))
+				if (copy(sto, old, stn, neu, m, picks, volroot))
 					tables.add(m.tbl);
 
 			// oz_autoseq is merged, not copied: semantics of the new connection
@@ -139,7 +147,7 @@ public class DoctreeDBUpgrade {
 				Files.deleteIfExists(nf.toPath());
 		}
 
-		File bak = new File(String.format("%s.%s.bak", dbpath, new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())));
+		File bak = backup(dbpath);
 		Files.move(db.toPath(), bak.toPath());
 		Files.move(nf.toPath(), db.toPath(), StandardCopyOption.REPLACE_EXISTING);
 		Utils.logi("[DoctreeDBUpgrade] %s upgraded; the old file: %s", dbpath, bak.getName());
@@ -164,11 +172,61 @@ public class DoctreeDBUpgrade {
 	}
 
 	/**
+	 * Whether the old db has a value to be converted, by a pick's {@link DbPick#conv}: a db whose columns are
+	 * the same is copied for it. A value that can't be converted, e.g. a path not in the volume, doesn't count,
+	 * so the db isn't copied again at each start.
+	 */
+	static boolean unconverted(DATranscxt sto, String old, DbPicks picks, String volroot)
+			throws TransException, SQLException {
+		if (picks == null || volroot == null)
+			return false;
+		for (DbPick p : picks.picks) {
+			if (p.conv == null)
+				continue;
+			TableMeta om = Connects.getMeta(old, p.tabl);
+			String col = om == null ? null : find(om.ftypes().keySet(), p.col);
+			if (col == null)
+				continue;
+			AnResultset rs = (AnResultset) sto.select(om.tbl)
+					.col(col)
+					.where(op.isNotnull, col, "null")
+					.rs(sto.basictx()).rs(0);
+			rs.beforeFirst();
+			while (rs.next()) {
+				String v = rs.getString(col);
+				if (!v.equals(convert(p, v, volroot, false)))
+					return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Convert a picked value, by {@link DbPick#conv}.
+	 * @param warn log a value that can't be converted
+	 * @return the value converted; the value itself if it can't be converted
+	 */
+	static Object convert(DbPick p, Object v, String volroot, boolean warn) {
+		if (p == null || p.conv == null || volroot == null || !(v instanceof String) || isblank(v))
+			return v;
+		if (DbPick.volumeUri.equals(p.conv)) {
+			String uri = EnvPath.encodeUri(volroot, (String) v);
+			if (uri != null)
+				return uri;
+			if (warn)
+				Utils.warn("[DoctreeDBUpgrade] %s: %s.%s isn't in the volume, %s, not converted: %s",
+					p.mark, p.tabl, p.col, volroot, v);
+		}
+		return v;
+	}
+
+	/**
 	 * Copy a table's rows, page by page: select (picked column [as column], ...) from the old db,
-	 * insert into the new one with its semantics.
+	 * insert into the new one with its semantics. The values are converted by the picks' {@link DbPick#conv}.
 	 * @return false if the old db has no such table
 	 */
-	static boolean copy(DATranscxt sto, String old, DATranscxt stn, String neu, SemanticTableMeta m, DbPicks picks)
+	static boolean copy(DATranscxt sto, String old, DATranscxt stn, String neu, SemanticTableMeta m, DbPicks picks,
+			String volroot)
 			throws TransException, SQLException {
 		TableMeta om = Connects.getMeta(old, m.tbl);
 		if (om == null)
@@ -209,7 +267,7 @@ public class DoctreeDBUpgrade {
 			while (rs.next()) {
 				ArrayList<Object[]> row = new ArrayList<Object[]>(cols.size());
 				for (String c : cols)
-					row.add(new Object[] { c, rs.getObject(c) });
+					row.add(new Object[] { c, convert(picks.pick(m.tbl, c), rs.getObject(c), volroot, true) });
 				vals.add(row);
 			}
 
@@ -305,6 +363,10 @@ public class DoctreeDBUpgrade {
 		if (n > 0)
 			Utils.logi("[DoctreeDBUpgrade] %s: %s missing records inserted.", conn, n);
 		return n;
+	}
+
+	static File backup(String dbpath) {
+		return new File(String.format("%s.%s.bak", dbpath, new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())));
 	}
 
 	/** count the rows with a basic transact builder (no semantics) */

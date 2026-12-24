@@ -32,7 +32,8 @@ public class SDocRef extends DocRef {
 	public String msg;
 
 	/**
-	 * The built html package (RST -&gt; html, zipped): a local file path, null if never built.
+	 * The built html package (RST -&gt; html, zipped): a local, absolute file path, null if never built.
+	 * The record in doctree.db is a uri in the volume, see {@link DocResHelper#resolve(String)}.
 	 * This is the zip html-service unzips when the doc is published (see {@link #pubpath}).
 	 */
 	public String htmlUri;

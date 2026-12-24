@@ -35,5 +35,17 @@ public class DbPick extends Anson {
 	 */
 	public DbLogic when;
 
+	/** {@link #conv}: an absolute path in the volume into a uri, /vol/ody/a.zip -&gt; $VOLUME_HOME/ody/a.zip */
+	public static final String volumeUri = "volume-uri";
+
+	/**
+	 * How the picked values are converted while copied; null: not converted. {@link #volumeUri}: by
+	 * EnvPath.encodeUri() (semantic.transact), a path not in the volume is kept. A db with such values is
+	 * copied even if its columns are the same, see io.oz.sdoc.DoctreeDBUpgrade.
+	 *
+	 * @since doctree.jserv 0.1.8, Portfolio 0.8.5
+	 */
+	public String conv;
+
 	public DbPick() { }
 }

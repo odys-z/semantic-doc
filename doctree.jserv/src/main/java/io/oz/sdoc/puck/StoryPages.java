@@ -124,7 +124,7 @@ public class StoryPages {
 		d.subtitle = rs.getString(storym.subtitle);
 		d.template = rs.getString(storym.template);
 		d.cover    = rs.getString(storym.cover);
-		d.htmlUri  = rs.getString(storym.htmlUri);
+		d.htmlUri  = res == null ? rs.getString(storym.htmlUri) : res.resolve(rs.getString(storym.htmlUri));
 		d.builtAt  = rs.getString(storym.builtAt);
 		d.builtBy  = rs.getString(storym.builtBy);
 		d.pubpath  = rs.getString(storym.pubpath);
@@ -292,7 +292,7 @@ public class StoryPages {
 		Files.write(f.toPath(), page.toBlock().getBytes(StandardCharsets.UTF_8));
 
 		st.update(storym.tbl, usr)
-			.nv(storym.htmlUri, f.getAbsolutePath())
+			.nv(storym.htmlUri, res.dburi(d.creator, f))
 			.nv(storym.builtAt, Funcall.now())
 			.nv(storym.builtBy, usr.uid())
 			.nv(storym.cover, cover)
