@@ -45,6 +45,14 @@
     </dependency>
 
   	<dependency>
+		<!-- the album's h_photos (PhotoMeta) of the tests, the same table as jserv-album's -->
+		<groupId>io.github.odys-z</groupId>
+		<artifactId>syndoc-lib</artifactId>
+		<version>[0.5.27,)</version>
+		<scope>test</scope>
+	</dependency>
+
+  	<dependency>
 		<groupId>org.junit.jupiter</groupId>
 		<artifactId>junit-jupiter-engine</artifactId>
 		<version>6.1.0</version>

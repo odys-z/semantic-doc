@@ -39,10 +39,10 @@ import io.odysz.semantic.meta.SyntityMeta;
 import io.odysz.semantic.util.DAHelper;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.SemanticObject;
+import io.oz.album.peer.PhotoMeta;
 import io.oz.sdoc.docx.DocxWalker;
 import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocsMeta;
-import io.oz.sdoc.docx.T_PhotoMeta;
 import io.oz.sdoc.htmlsrv.HtmlTestPort;
 import io.oz.sdoc.puck.PuckNode;
 import io.oz.sdoc.puck.S_StoriesMeta;
@@ -90,8 +90,8 @@ class SynPackagesTest {
 
 	static String conn;
 	static DoctreeTier tier;
-	static T_PhotoMeta phm;
-	static T_PhotoMeta rphm;
+	static PhotoMeta phm;
+	static PhotoMeta rphm;
 
 	@Test
 	void testPackageRecords() throws Exception {
@@ -230,12 +230,12 @@ class SynPackagesTest {
 	 * @param syntities the syntity registry, of WEB-INF
 	 * @return h_photos' meta
 	 */
-	static T_PhotoMeta album(String aconn, File dbfile, String smtcs, String syntities, String synid) throws Exception {
+	static PhotoMeta album(String aconn, File dbfile, String smtcs, String syntities, String synid) throws Exception {
 		dbfile.getParentFile().mkdirs();
 		Connects.addSqlite(aconn, dbfile.getPath(), smtcs);
 		DATranscxt.configRoot(webinf, new File(".").getAbsolutePath());
 
-		T_PhotoMeta phm = new T_PhotoMeta(aconn);
+		PhotoMeta phm = new PhotoMeta(aconn);
 		SynChangeMeta chm = new SynChangeMeta(aconn);
 		SemanticTableMeta.setupSqliTables(aconn, true, new SynodeMeta(aconn), chm, new SynSubsMeta(chm, aconn),
 				new SynchangeBuffMeta(chm, aconn), new SynDocRefMeta(aconn), new PeersMeta(aconn),
@@ -265,7 +265,7 @@ class SynPackagesTest {
 	}
 
 	/** the record of a synuid in an album, before the first row */
-	static AnResultset record(String aconn, T_PhotoMeta phm, String synuid) throws Exception {
+	static AnResultset record(String aconn, PhotoMeta phm, String synuid) throws Exception {
 		DATranscxt st = new DATranscxt(aconn);
 		AnResultset rs = (AnResultset) st.select(phm.tbl)
 				.whereEq(phm.io_oz_synuid, synuid)

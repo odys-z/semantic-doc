@@ -26,7 +26,7 @@ import io.odysz.semantics.SemanticObject;
 import io.oz.sdoc.docx.DocxWalker;
 import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocsMeta;
-import io.oz.sdoc.docx.T_PhotoMeta;
+import io.oz.sdoc.docx.T_Album;
 import io.oz.sdoc.htmlsrv.HtmlPubReq;
 import io.oz.sdoc.htmlsrv.HtmlPubResp;
 import io.oz.sdoc.htmlsrv.HtmlTestPort;
@@ -167,7 +167,7 @@ class MoveVolumeTest {
 
 	/** The album, in the doc-tree db for the test, with a picture in the volume */
 	static DocRef album() throws Exception {
-		DocRef album = T_PhotoMeta.album(webinf, conn, "00A3F1", "M,00A3F1", "pom.xml");
+		DocRef album = T_Album.album(webinf, conn, "00A3F1", "M,00A3F1", "pom.xml");
 		DATranscxt st = new DATranscxt(conn);
 		st.update(album.docm.tbl, ody)
 			.nv(album.docm.uri, $vol + "/tea.jpg")

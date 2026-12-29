@@ -6,42 +6,17 @@ import io.odysz.semantic.DATranscxt;
 import io.odysz.semantic.DA.Connects;
 import io.odysz.semantic.jserv.JRobot;
 import io.odysz.semantic.meta.DocRef;
-import io.odysz.semantic.meta.ExpDocTableMeta;
 import io.odysz.semantic.meta.SemanticTableMeta;
 import io.odysz.semantics.IUser;
 import io.odysz.transact.sql.parts.condition.Funcall;
-import io.odysz.transact.x.TransException;
+import io.oz.album.peer.PhotoMeta;
 
 /**
- * A stub of the album's doc table, h_photos (jserv-album-lib's PhotoMeta, the same DDL), in a
- * test's own db: the docx files are its records, found by their io_oz_synuid, as on a synode.
+ * The tests' album: jserv-album's h_photos ({@link PhotoMeta}, syndoc-lib), with the docx files' records.
+ *
+ * @author ody
  */
-public class T_PhotoMeta extends ExpDocTableMeta {
-
-	public T_PhotoMeta(String conn) throws TransException {
-		super("h_photos", "pid", "device", conn);
-		ddlSqlite = "CREATE TABLE if not exists h_photos (\n"
-				+ "  pid        varchar(12)   NOT NULL,\n"
-				+ "  family     varchar2(12)  NOT NULL,\n"
-				+ "  folder     varchar2(256) NOT NULL,\n"
-				+ "  docname    varchar2(256),\n"
-				+ "  uri        varchar2(512) NOT NULL,\n"
-				+ "  pdate      datetime,\n"
-				+ "  device     varchar(12)   NOT NULL,\n"
-				+ "  clientpath text DEFAULT '' NOT NULL,\n"
-				+ "  shareby    varchar(12),\n"
-				+ "  sharedate  datetime     NOT NULL,\n"
-				+ "  exif       text,\n"
-				+ "  mime       varchar2(64),\n"
-				+ "  filesize   integer,\n"
-				+ "  shareflag  varchar2(12) default 'prv' NOT NULL,\n"
-				+ "  oper       varchar(12)  NOT NULL,\n"
-				+ "  opertime   datetime     NOT NULL,\n"
-				+ "  io_oz_synuid varchar2(25),\n"
-				+ "  PRIMARY KEY (pid)\n"
-				+ ");";
-	}
-
+public class T_Album {
 	/**
 	 * The album, h_photos created anew in the db, with the docx files' records.
 	 *
@@ -54,7 +29,7 @@ public class T_PhotoMeta extends ExpDocTableMeta {
 	public static DocRef album(String webinf, String conn, String... pid_synuid_paths) throws Exception {
 		DATranscxt.configRoot(webinf, new File(".").getAbsolutePath());
 
-		T_PhotoMeta m = new T_PhotoMeta(conn);
+		PhotoMeta m = new PhotoMeta(conn);
 		SemanticTableMeta.setupSqliTables(conn, true, m);
 		// a table created after the connection's metas were loaded, e.g. by the doc-tree's setup
 		Connects.clearMeta(conn);

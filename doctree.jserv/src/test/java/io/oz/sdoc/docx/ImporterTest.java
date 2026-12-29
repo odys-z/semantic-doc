@@ -70,7 +70,7 @@ class ImporterTest {
 		db = Rstree.setup(conn, true);
 
 		// the album, the docx files' records: any file for the fake parser
-		album = T_PhotoMeta.album(webinf, conn, "0001", "doc-a", "pom.xml", "0002", "x", "pom.xml", "0003", "media", "src/test/res/media.docx");
+		album = T_Album.album(webinf, conn, "0001", "doc-a", "pom.xml", "0002", "x", "pom.xml", "0003", "media", "src/test/res/media.docx");
 
 		tier = new DoctreeTier(Port.echo)
 				.conn(conn, "T")

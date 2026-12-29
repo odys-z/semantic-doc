@@ -26,7 +26,7 @@ import io.odysz.semantic.meta.DocRef;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.DocxWalker;
 import io.oz.sdoc.docx.Rstree;
-import io.oz.sdoc.docx.T_PhotoMeta;
+import io.oz.sdoc.docx.T_Album;
 import io.oz.sdoc.tier.DoctreeReq;
 import io.oz.sdoc.tier.DoctreeResp;
 import io.oz.sdoc.tier.DoctreeTier;
@@ -52,7 +52,7 @@ class StoryPagesTest {
 		db = Rstree.setup(conn, true);
 		tier = new DoctreeTier(Port.echo).conn(conn, "X29")
 				// the album: X29,00A3F7's file isn't synchronized here yet, its uri a doc-ref
-				.importer(T_PhotoMeta.album(webinf, conn,
+				.importer(T_Album.album(webinf, conn,
 						"00A3F1", "X29,00A3F1", "pom.xml",
 						"00A3F2", "X29,00A3F2", "README.md",
 						"00A3F7", "X29,00A3F7", "{\"type\": \"io.odysz.semantic.meta.DocRef\", \"synoder\": \"X28\", \"uids\": \"X29,00A3F7\"}"),
