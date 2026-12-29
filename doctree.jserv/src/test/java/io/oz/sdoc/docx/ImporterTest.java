@@ -33,7 +33,7 @@ import io.odysz.semantic.util.DAHelper;
 import io.odysz.semantics.x.SemanticException;
 import io.odysz.semantics.IUser;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.docx.Block;
+import io.oz.sdoc.docx.DocxBlock;
 import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocNodeMeta;
 import io.oz.sdoc.docx.DocxNode;
@@ -87,7 +87,7 @@ class ImporterTest {
 		assertEquals("T.0001", docId); // synode + autopk, Radix32 (file-sys = windows), id-len 4
 		assertEquals(SDocRef.State.parsing, doc.state);
 		// the docx's record, its io_oz_synuid in h_photos
-		assertEquals("doc-a", DAHelper.getValstr(db.st, conn, db.docm, db.docm.refId, db.docm.pk, docId));
+		assertEquals("doc-a", DAHelper.getValstr(db.st, conn, db.sdocm, db.sdocm.refId, db.sdocm.pk, docId));
 
 		tier.importer().await();
 
@@ -281,7 +281,7 @@ class ImporterTest {
 	 */
 	@Test
 	void failsHalfway() throws Exception {
-		ArrayList<Block> blocks = new ArrayList<Block>(Tricky.blocks());
+		ArrayList<DocxBlock> blocks = new ArrayList<DocxBlock>(Tricky.blocks());
 		blocks.add(null); // 第一章's sections are inserted by 第二章, then a NullPointerException
 
 		DoctreeTier t = new DoctreeTier(Port.echo)
@@ -340,8 +340,8 @@ class ImporterTest {
 		DoctreeTier f = new DoctreeTier(Port.echo)
 				.conn(conn, "H")
 				.importer(album, (path) -> {
-					List<Block> blocks = DocxWalker.blocks(path);
-					blocks.add(new Block(Block.image, "body/13/pic/0").res("word/media/none.png").text("none.png"));
+					List<DocxBlock> blocks = DocxWalker.blocks(path);
+					blocks.add(new DocxBlock(DocxBlock.image, "body/13/pic/0").res("word/media/none.png").text("none.png"));
 					return blocks;
 				});
 		expectTrace("importMedia", "IOException: No part word/media/none.png");

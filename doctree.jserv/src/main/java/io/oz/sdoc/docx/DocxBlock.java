@@ -2,12 +2,12 @@ package io.oz.sdoc.docx;
 
 /**
  * Facts of a block-level element of a docx (a paragraph, a table, or a picture of a paragraph),
- * in document order, as a parser ({@link IBlockParser}) finds them. {@link Outliner} builds the doc tree from them.
+ * in document order, as a parser ({@link IDocxBlockParser}) finds them. {@link Outliner} builds the doc tree from them.
  *
  * @author ody
  */
-public class Block {
-	/** values of {@link Block#kind} */
+public class DocxBlock {
+	/** values of {@link DocxBlock#kind} */
 	public static final String p = "p";
 	public static final String table = "table";
 	/** a picture, following the block of the paragraph it is in; its file: {@link #res} */
@@ -40,35 +40,35 @@ public class Block {
 	/** paragraph only: the runs, text with direct formatting; empty if not collected */
 	public final java.util.List<Facts> runs = new java.util.ArrayList<Facts>();
 
-	public Block(String kind, String src) {
+	public DocxBlock(String kind, String src) {
 		this.kind = kind;
 		this.src = src;
 	}
 
 	public boolean isHeading() { return outline != null; }
 
-	public Block style(String id, String name) {
+	public DocxBlock style(String id, String name) {
 		this.styleId = id;
 		this.styleName = name;
 		return this;
 	}
 
-	public Block text(String t) {
+	public DocxBlock text(String t) {
 		this.text = t;
 		return this;
 	}
 
-	public Block outline(Integer lvl) {
+	public DocxBlock outline(Integer lvl) {
 		this.outline = lvl;
 		return this;
 	}
 
-	public Block res(String part) {
+	public DocxBlock res(String part) {
 		this.res = part;
 		return this;
 	}
 
-	public Block num(String label) {
+	public DocxBlock num(String label) {
 		this.numLabel = label;
 		return this;
 	}

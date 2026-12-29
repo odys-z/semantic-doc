@@ -19,6 +19,7 @@ import io.odysz.semantic.jprotocol.AnsonMsg;
 import io.odysz.semantic.jprotocol.AnsonMsg.MsgCode;
 import io.odysz.semantic.jprotocol.AnsonResp;
 import io.odysz.semantic.jserv.JRobot;
+import io.odysz.transact.sql.parts.condition.Funcall;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.SemanticObject;
 import io.oz.sdoc.SDocRef;
@@ -77,7 +78,7 @@ class DoctreePublishTest {
 
 		// a doc tree, built (the importer isn't needed here)
 		DATranscxt st = new DATranscxt(conn);
-		S_DocsMeta docm = db.docm;
+		S_DocsMeta docm = db.sdocm;
 		SemanticObject res = (SemanticObject) st.insert(docm.tbl, ody)
 				.nv(docm.synode, "P")
 				.nv(docm.title, "Doc tree")
@@ -85,7 +86,12 @@ class DoctreePublishTest {
 				.nv(docm.state, SDocRef.State.ready)
 				.ins(st.instancontxt(conn, ody));
 		docId = res.resulve(docm.tbl, docm.pk, -1);
-		db.built(docId, "/vol/html/doc.zip", "rtd-0.8", ody);
+		// a package before 0.8.5, a file recorded by its path (htmlUri); see SynPackagesTest for records
+		st.update(docm.tbl, ody)
+			.nv(docm.htmlUri, "/vol/html/doc.zip")
+			.nv(docm.builtAt, Funcall.now())
+			.whereEq(docm.pk, docId)
+			.u(st.instancontxt(conn, ody));
 
 		// a story, saved by the editor, committed (its page file)
 		DoctreeReq save = new DoctreeReq("/sdoc");

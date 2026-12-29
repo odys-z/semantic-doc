@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE xml>
+<!-- The album of SynPackagesTest, h_photos with the semantics of jserv-album's semantics-syn.xml,
+	in its own db as a synode's; ShSynChange is added by DBSynTransBuilder.synSemantics(). -->
+<semantics>
+  <t id="semantics" pk="id" columns="id,smtc,tabl,pk,args">
+  	<s>
+  		<id>00</id>
+ 		<smtc>a-k</smtc>
+  		<tabl>syn_change</tabl>
+  		<pk>cid</pk>
+  		<args>cid,synoder</args>
+  	</s>
+  	<s>
+  		<id>01</id>
+ 		<smtc>a-k</smtc>
+  		<tabl>h_photos</tabl>
+  		<pk>pid</pk>
+  		<args>pid,4096</args>
+  	</s>
+  	<s>
+  		<id>02</id>
+ 		<smtc>o-t</smtc>
+  		<tabl>h_photos</tabl>
+  		<pk>pid</pk>
+  		<args>oper,opertime</args>
+  	</s>
+  	<s>
+  		<id>03</id>
+ 		<smtc>ef2.0</smtc>
+  		<tabl>h_photos</tabl>
+  		<pk>pid</pk>
+  		<args>$VOLUME_SYNPKG,uri,family,shareby,folder,docname</args>
+  	</s>
+  </t>
+</semantics>

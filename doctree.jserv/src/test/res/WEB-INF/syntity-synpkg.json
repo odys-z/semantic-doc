@@ -1,0 +1,5 @@
+{"type": "io.oz.syn.registry.Syntities",
+ "conn": "synpkg.album",
+ "mode": "peer",
+ "syntities": [ {"table": "h_photos"} ]
+}

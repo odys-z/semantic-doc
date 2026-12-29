@@ -31,8 +31,20 @@ public class S_StoriesMeta extends SemanticTableMeta {
 	 * editor only ({@link PuckNode#refs}); null: none.
 	 */
 	public final String refs;
-	/** uri of the committed page, $VOLUME_HOME/&lt;uid&gt;/doctree.html/&lt;storyId&gt;.page.json */
+	/**
+	 * The page of a story committed before 0.8.5 (doctree.jserv 0.1.9), a file of the volume, not a record:
+	 * read only while {@link #htmlSynuid} is null, cleared when the story is committed again.
+	 * 
+	 * <p>DB-PICKING-0.8.5 s_stories.htmlUri: converted, from an absolute path, to
+	 * $VOLUME_HOME/&lt;uid&gt;/doctree.html/&lt;storyId&gt;.page.json when the db is upgraded (DbPick.conv, volume-uri).</p>
+	 */
 	public final String htmlUri;
+	/**
+	 * io_oz_synuid of the committed page's record in the album (h_photos), the .page.json, created as
+	 * the user's doc, so that it is synchronized; null: not committed, or a page of {@link #htmlUri}.
+	 * @since 0.1.9
+	 */
+	public final String htmlSynuid;
 	/** time of htmlUri */
 	public final String builtAt;
 	public final String builtBy;
@@ -59,6 +71,7 @@ public class S_StoriesMeta extends SemanticTableMeta {
 		cover    = "cover";
 		refs     = "refs";
 		htmlUri  = "htmlUri";
+		htmlSynuid = "htmlSynuid";
 		builtAt  = "builtAt";
 		builtBy  = "builtBy";
 		pubpath  = "pubpath";
@@ -77,7 +90,8 @@ public class S_StoriesMeta extends SemanticTableMeta {
 			+ "  " + viewer   + " varchar(16),          -- the viewer bundle, e.g. story-0.1\n"
 			+ "  " + cover    + " varchar(64),          -- io_oz_synuid of the cover media\n"
 			+ "  " + refs     + " text,                 -- h_photos pid -> Puck block ids, Anson json\n" // IGNORE-PICKING-0.8.3 s_stories.refs -- new column, null by the DDL; rebuilt from the story's blocks at its next save (fromPuck())
-			+ "  " + htmlUri  + " varchar(512),         -- the committed page\n" // DB-PICKING-0.8.5 s_stories.htmlUri
+			+ "  " + htmlUri  + " varchar(512),         -- a page committed before 0.8.5, a file\n" // DB-PICKING-0.8.5 s_stories.htmlUri
+			+ "  " + htmlSynuid + " varchar(64),        -- the committed page's record in h_photos\n" // IGNORE-PICKING-0.8.5 s_stories.htmlSynuid -- new column, null by the DDL: a story's page is a record since its next commit
 			+ "  " + builtAt  + " varchar(24),\n"
 			+ "  " + builtBy  + " varchar(32),\n"
 			+ "  " + pubpath  + " varchar(32),          -- url path at html-service\n"

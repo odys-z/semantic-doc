@@ -27,7 +27,7 @@ import java.util.zip.ZipOutputStream;
 import io.odysz.common.Utils;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.x.SemanticException;
-import io.oz.sdoc.DocResHelper;
+import io.oz.sdoc.DocRes;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.Rstree;
 
@@ -36,11 +36,12 @@ import io.oz.sdoc.docx.Rstree;
  * here. The RST files are the client's ({@link RstFile}), the configuration is the template's.
  * 
  * <p>A build runs in the background, one at a time:</p><ol>
- * <li>&lt;volume&gt;/&lt;creator&gt;/{@link DocResHelper#buildfolder}/&lt;docId&gt;/source: the template's files
+ * <li>&lt;volume&gt;/&lt;creator&gt;/{@link DocRes#buildfolder}/&lt;docId&gt;/source: the template's files
  *     (conf.py, static/), the RST files, and media/ with the resources the files link;</li>
  * <li>sphinx-build -b html source html;</li>
- * <li>html is zipped as {@link DocResHelper#htmlzip(String, String)}, the doc's {@link SDocRef#htmlUri},
- *     with builtAt = now ({@link Rstree#built(String, String, IUser)}).</li>
+ * <li>html is zipped as {@link DocRes#htmlzip(String, String)}, with builtAt = now
+ *     ({@link Rstree#built(String, File, String, IUser)}): since 0.1.9, recorded in the album as the user's
+ *     doc, synchronized (htmlSynuid), see {@link DocRes#synpackage(File, String, String, IUser)}.</li>
  * </ol>
  * The state of a doc's last build, {@link #state(String)}, is kept in memory: a build that
  * finished is told by the doc's builtAt, not earlier than its committedAt.
@@ -191,8 +192,9 @@ public class HtmlBuilder {
 		zip(html, tmp);
 		Files.move(tmp, zip.toPath(), StandardCopyOption.REPLACE_EXISTING);
 
-		db.built(doc.docId, db.res.dburi(uid, zip), templateId, usr);
 		Utils.logi("[HtmlBuilder] built doc %s -> %s", doc.docId, zip.getAbsolutePath());
+		// recorded in the album, the zip moved to the record's path, if configured
+		db.built(doc.docId, zip, templateId, usr);
 		return log;
 	}
 

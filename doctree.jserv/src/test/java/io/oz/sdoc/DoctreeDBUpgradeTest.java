@@ -143,7 +143,7 @@ class DoctreeDBUpgradeTest {
 
 		// the html package's path, converted into the volume (DB-PICKING-0.8.5 s_docs.htmlUri)
 		assertEquals("$VOLUME_UPGRADE/admin/doctree.html/U.0002.zip",
-				DAHelper.getValstr(db.st, conn, db.docm, db.docm.htmlUri, db.docm.pk, "U.0002"));
+				DAHelper.getValstr(db.st, conn, db.sdocm, db.sdocm.htmlUri, db.sdocm.pk, "U.0002"));
 		assertEquals(new File(dir, "admin/doctree.html/U.0002.zip").getCanonicalFile(),
 				new File(docs.get(1).htmlUri).getCanonicalFile());
 

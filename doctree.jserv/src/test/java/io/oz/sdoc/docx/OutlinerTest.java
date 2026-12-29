@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import io.odysz.transact.sql.parts.Resulving;
 import io.odysz.transact.sql.parts.condition.ExprPart;
 import io.odysz.transact.x.TransException;
-import io.oz.sdoc.docx.Block;
+import io.oz.sdoc.docx.DocxBlock;
 import io.oz.sdoc.docx.DocxNode;
 import io.oz.sdoc.docx.Outliner;
 import io.oz.sdoc.docx.Outliner.Outline;
@@ -125,8 +125,8 @@ class OutlinerTest {
 		assertEquals("b.docx", c.nodes.get(0).ptext);
 
 		// a picture: an image node; without a resource folder the resId is the docx part
-		ArrayList<Block> pic = new ArrayList<Block>(Tricky.blocks().subList(1, 3));
-		pic.add(new Block(Block.image, "body/2/pic/0").res("word/media/image1.png").text("image1.png"));
+		ArrayList<DocxBlock> pic = new ArrayList<DocxBlock>(Tricky.blocks().subList(1, 3));
+		pic.add(new DocxBlock(DocxBlock.image, "body/2/pic/0").res("word/media/image1.png").text("image1.png"));
 		c = new Collecting();
 		c.outline("X.00000D", pic, null, "d.docx");
 		DocxNode img = c.nodes.get(3);

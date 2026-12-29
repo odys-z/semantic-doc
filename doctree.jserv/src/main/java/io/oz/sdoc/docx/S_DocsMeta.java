@@ -24,7 +24,21 @@ public class S_DocsMeta extends SemanticTableMeta {
 	public final String msg;
 	/** the source docx's record id in the doc table (h_photos) */
 	public final String refId;
+	/**
+	 * The html package of a doc built before 0.8.5 (doctree.jserv 0.1.9), a file of the volume, not a record:
+	 * read only while {@link #htmlSynuid} is null, cleared when the doc is built again.
+	 * 
+	 * <p>DB-PICKING-0.8.5 s_docs.htmlUri: converted, from an absolute path, to $VOLUME_HOME/&lt;uid&gt;/doctree.html/&lt;docId&gt;.zip
+	 * when the db is upgraded (DbPick.conv, volume-uri).</p>
+	 */
 	public final String htmlUri;
+	/**
+	 * io_oz_synuid of the html package's record in the album (h_photos), the zip, created as the
+	 * user's doc, see {@link io.oz.sdoc.DocRes#synpackage},
+	 * so that it is synchronized; null: no package, or one of {@link #htmlUri}.
+	 * @since 0.1.9
+	 */
+	public final String htmlSynuid;
 	public final String builtAt;
 	public final String builtBy;
 
@@ -52,6 +66,7 @@ public class S_DocsMeta extends SemanticTableMeta {
 		msg     = "msg";
 		refId   = "refId";
 		htmlUri = "htmlUri";
+		htmlSynuid = "htmlSynuid";
 		builtAt = "builtAt";
 		builtBy = "builtBy";
 		template = "template";
@@ -67,7 +82,8 @@ public class S_DocsMeta extends SemanticTableMeta {
 			+ "  " + state   + " varchar(8),           -- parsing, ready, failed\n"
 			+ "  " + msg     + " text,\n"
 			+ "  " + refId   + " varchar(64),          -- the docx's record id in h_photos\n"
-			+ "  " + htmlUri + " varchar(512),\n" // DB-PICKING-0.8.5 s_docs.htmlUri
+			+ "  " + htmlUri + " varchar(512),         -- a package before 0.8.5, a file\n" // DB-PICKING-0.8.5 s_docs.htmlUri
+			+ "  " + htmlSynuid + " varchar(64),       -- the package's record in h_photos\n" // IGNORE-PICKING-0.8.5 s_docs.htmlSynuid -- new column, null by the DDL: a doc's package is a record since its next build
 			+ "  " + builtAt + " varchar(24),\n"
 			+ "  " + builtBy + " varchar(32),\n"
 			+ "  " + template + " varchar(64),         -- template id of the html package, e.g. rtd-0.8\n"

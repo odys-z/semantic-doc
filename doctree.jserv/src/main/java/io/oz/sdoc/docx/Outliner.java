@@ -16,10 +16,10 @@ import io.odysz.semantics.SemanticObject;
 import io.odysz.transact.sql.parts.Resulving;
 import io.odysz.transact.sql.parts.condition.ExprPart;
 import io.odysz.transact.x.TransException;
-import io.oz.sdoc.DocResHelper;
+import io.oz.sdoc.DocRes;
 
 /**
- * Builds a doc tree from {@link Block}s and inserts it into the nodes table, subtree by subtree.
+ * Builds a doc tree from {@link DocxBlock}s and inserts it into the nodes table, subtree by subtree.
  *
  * <pre>
  * doc root (fullpath = its nid, text = title), inserted first, alone
@@ -85,7 +85,7 @@ public class Outliner {
 	final IdentityHashMap<DocxNode, DocxNode> parents = new IdentityHashMap<DocxNode, DocxNode>();
 
 	/** where the pictures are saved; null: not saved, an image's resId is its part in the docx */
-	DocResHelper res;
+	DocRes res;
 	/** the doc's creator, the owner of the resource folder */
 	String uid;
 	/** path of the docx being imported */
@@ -99,7 +99,7 @@ public class Outliner {
 	 * @param docx path of the docx the blocks are parsed from
 	 * @return this
 	 */
-	public Outliner resources(DocResHelper res, String uid, String docx) {
+	public Outliner resources(DocRes res, String uid, String docx) {
 		this.res = res;
 		this.uid = uid;
 		this.docx = docx;
@@ -136,13 +136,13 @@ public class Outliner {
 	 * @param deftitle e.g. the file name
 	 * @return title and the doc root's nid; the nodes are in the db
 	 */
-	public Outline outline(String docId, List<Block> blocks, String title, String deftitle)
+	public Outline outline(String docId, List<DocxBlock> blocks, String title, String deftitle)
 			throws TransException, SQLException, IOException {
 		Outline o = new Outline();
 
 		// the first Title-styled block; found first: the doc root is in the first insert
-		Block docxTitle = null;
-		for (Block b : blocks)
+		DocxBlock docxTitle = null;
+		for (DocxBlock b : blocks)
 			if (b.isHeading() && b.outline < 0) {
 				docxTitle = b;
 				break;
@@ -163,15 +163,15 @@ public class Outliner {
 		// rows not inserted yet, in the document's order: depth first, parents first
 		ArrayList<DocxNode> rows = new ArrayList<DocxNode>();
 
-		for (Block b : blocks) {
+		for (DocxBlock b : blocks) {
 			if (b == docxTitle)
 				continue;
 			if (!b.isHeading() && isblank(b.text))
 				continue;
 
 			String kind = b.isHeading() ? DocxNode.Kind.section
-						: Block.table.equals(b.kind) ? DocxNode.Kind.tabl
-						: Block.image.equals(b.kind) ? DocxNode.Kind.image : DocxNode.Kind.p;
+						: DocxBlock.table.equals(b.kind) ? DocxNode.Kind.tabl
+						: DocxBlock.image.equals(b.kind) ? DocxNode.Kind.image : DocxNode.Kind.p;
 
 			// an upper (or the same) level: the sections down to it are finished, insert them
 			if (b.isHeading())
@@ -191,7 +191,7 @@ public class Outliner {
 				node.facts = Facts.factsOf(runs);
 			}
 			node.docxstyle = b.styleName;
-			if (Block.image.equals(b.kind))
+			if (DocxBlock.image.equals(b.kind))
 				node.resId = res == null ? b.res : res.saveDocxPart(uid, docId, docx, b.res);
 			rows.add(node);
 

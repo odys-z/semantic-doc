@@ -92,7 +92,7 @@ class MoveVolumeTest {
 		DATranscxt st = new DATranscxt(conn);
 
 		// a doc built, and a story committed
-		S_DocsMeta docm = db.docm;
+		S_DocsMeta docm = db.sdocm;
 		String docId = ((SemanticObject) st.insert(docm.tbl, ody)
 				.nv(docm.synode, "M")
 				.nv(docm.title, "Doc tree")
@@ -102,7 +102,7 @@ class MoveVolumeTest {
 				.resulve(docm.tbl, docm.pk, -1);
 		File zip = db.res.htmlzip("ody", docId);
 		Files.write(zip.toPath(), new byte[] {2});
-		db.built(docId, db.res.dburi("ody", zip), "rtd-0.8", ody);
+		db.built(docId, zip, "rtd-0.8", ody); // no album's records: the file, by its uri
 
 		DoctreeReq save = new DoctreeReq("/sdoc");
 		save.a(DoctreeReq.A.savePage);

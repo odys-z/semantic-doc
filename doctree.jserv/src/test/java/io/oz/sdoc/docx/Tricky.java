@@ -3,7 +3,7 @@ package io.oz.sdoc.docx;
 import java.util.Arrays;
 import java.util.List;
 
-import io.oz.sdoc.docx.Block;
+import io.oz.sdoc.docx.DocxBlock;
 import io.oz.sdoc.docx.Facts;
 
 /**
@@ -11,28 +11,28 @@ import io.oz.sdoc.docx.Facts;
  * plus an empty paragraph (body/7a), a quote in "Second bullet, Ody's", and run facts in body/2.
  */
 class Tricky {
-	static List<Block> blocks() {
-		Block tbl = new Block(Block.table, "body/8").text(
+	static List<DocxBlock> blocks() {
+		DocxBlock tbl = new DocxBlock(DocxBlock.table, "body/8").text(
 			"merged header {colspan=2} | r0c2 // r1c0 | r1c1 | vertical merge {vmerge-start} // r2c0 | r2c1 |  {vmerge-cont}");
 		tbl.hasSpans = true;
 		return Arrays.asList(
-			new Block(Block.p, "body/0").style("Title", "Title").text("Annual Report").outline(-1),
-			new Block(Block.p, "body/1").style("章标题", "章标题").text("第一章 总则").outline(0),
+			new DocxBlock(DocxBlock.p, "body/0").style("Title", "Title").text("Annual Report").outline(-1),
+			new DocxBlock(DocxBlock.p, "body/1").style("章标题", "章标题").text("第一章 总则").outline(0),
 			body2(),
-			new Block(Block.p, "body/3").style("Heading2", "heading 2").text("1.1 Scope").outline(1),
-			new Block(Block.p, "body/4").style("Normal", "Normal").text("Direct outline level on a Normal paragraph").outline(1),
-			new Block(Block.p, "body/5").style("Clause", "Clause").text("Clause 7: confidentiality").outline(2),
-			new Block(Block.p, "body/6").style("ListNumber", "List Number").text("First bullet").num("1."),
-			new Block(Block.p, "body/7").style("ListNumber", "List Number").text("Second bullet, Ody's").num("2."),
-			new Block(Block.p, "body/7a").style("Normal", "Normal").text(""),
+			new DocxBlock(DocxBlock.p, "body/3").style("Heading2", "heading 2").text("1.1 Scope").outline(1),
+			new DocxBlock(DocxBlock.p, "body/4").style("Normal", "Normal").text("Direct outline level on a Normal paragraph").outline(1),
+			new DocxBlock(DocxBlock.p, "body/5").style("Clause", "Clause").text("Clause 7: confidentiality").outline(2),
+			new DocxBlock(DocxBlock.p, "body/6").style("ListNumber", "List Number").text("First bullet").num("1."),
+			new DocxBlock(DocxBlock.p, "body/7").style("ListNumber", "List Number").text("Second bullet, Ody's").num("2."),
+			new DocxBlock(DocxBlock.p, "body/7a").style("Normal", "Normal").text(""),
 			tbl,
-			new Block(Block.p, "body/9/sdt/0").style("Heading1", "heading 1").text("第二章 Inside a content control").outline(0),
-			new Block(Block.p, "body/10").style("Normal", "Normal").text("Body text under chapter two."));
+			new DocxBlock(DocxBlock.p, "body/9/sdt/0").style("Heading1", "heading 1").text("第二章 Inside a content control").outline(0),
+			new DocxBlock(DocxBlock.p, "body/10").style("Normal", "Normal").text("Body text under chapter two."));
 	}
 
 	/** body/2, with run facts: "under" bold and green */
-	static Block body2() {
-		Block b = new Block(Block.p, "body/2").style("Normal", "Normal").text("Body text under chapter one.");
+	static DocxBlock body2() {
+		DocxBlock b = new DocxBlock(DocxBlock.p, "body/2").style("Normal", "Normal").text("Body text under chapter one.");
 		Facts under = new Facts("under");
 		under.b = true;
 		under.color = "1E8449";

@@ -36,13 +36,13 @@ import io.oz.sdoc.docx.Outliner.Outline;
  *
  * @author ody
  */
-public class Importer {
+public class DocxImporter {
 
 	final Rstree db;
 	final String conn;
 	/** the doc table of the docx files, {@link DocRef#docm}, e.g. h_photos' meta */
 	final DocRef source;
-	final IBlockParser parser;
+	final IDocxBlockParser parser;
 	final ExecutorService worker;
 	final IUser robot;
 
@@ -55,7 +55,7 @@ public class Importer {
 	 * @param source the doc table of the docx files, {@link DocRef#docm}, e.g. h_photos' meta
 	 * @param parser e.g. {@link DocxWalker#blocks(String)}
 	 */
-	public Importer(String conn, Rstree db, DocRef source, IBlockParser parser) {
+	public DocxImporter(String conn, Rstree db, DocRef source, IDocxBlockParser parser) {
 		this.conn = conn;
 		this.db = db;
 		this.source = mustnonull(source, "The docx source, the doc table's DocRef, is required by the importer.");
@@ -87,7 +87,7 @@ public class Importer {
 		String uid = isblank(creator) ? robot.uid() : creator;
 
 		DATranscxt st = new DATranscxt(conn);
-		S_DocsMeta docm = db.docm;
+		S_DocsMeta docm = db.sdocm;
 		SemanticObject res = (SemanticObject) st.insert(docm.tbl, robot)
 			.nv(docm.synode, synode) // docId: autopk, prefixed with the synode
 			.nv(docm.title, title)
@@ -124,11 +124,11 @@ public class Importer {
 
 	void run(String docId, String path, String title, String filename, String uid) {
 		try {
-			S_DocsMeta docm = db.docm;
+			S_DocsMeta docm = db.sdocm;
 			S_DocNodeMeta nodem = db.nodem;
 			DATranscxt st = new DATranscxt(conn);
 
-			List<Block> blocks = parser.parse(path);
+			List<DocxBlock> blocks = parser.parse(path);
 
 			// the nodes are inserted by the outliner, section by section
 			Outline o = new Outliner(conn, nodem, robot)
@@ -151,10 +151,10 @@ public class Importer {
 				st.delete(db.nodem.tbl, robot)
 					.whereEq(db.nodem.docId, docId)
 					.d(st.instancontxt(conn, robot));
-				st.update(db.docm.tbl, robot)
-					.nv(db.docm.state, SDocRef.State.failed)
-					.nv(db.docm.msg, ifnull(e.getMessage(), e.getClass().getName()))
-					.whereEq(db.docm.pk, docId)
+				st.update(db.sdocm.tbl, robot)
+					.nv(db.sdocm.state, SDocRef.State.failed)
+					.nv(db.sdocm.msg, ifnull(e.getMessage(), e.getClass().getName()))
+					.whereEq(db.sdocm.pk, docId)
 					.u(st.instancontxt(conn, robot));
 			} catch (Exception x) {
 				x.printStackTrace();

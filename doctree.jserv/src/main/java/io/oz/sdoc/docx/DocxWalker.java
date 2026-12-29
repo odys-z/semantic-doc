@@ -43,12 +43,12 @@ import org.docx4j.wml.Tr;
 import org.docx4j.wml.UnderlineEnumeration;
 
 /**
- * The "facts first" walker of hello/docx4j (FactsDemo), producing doctree.jserv's {@link Block}s:
+ * The "facts first" walker of hello/docx4j (FactsDemo), producing doctree.jserv's {@link DocxBlock}s:
  * per block, the source path, style, effective outline level and numbering label;
  * per paragraph, its runs: text with direct formatting ({@link Facts}).
  *
  * <p>Pictures (w:drawing, inline or anchored, embedded in the docx) of a paragraph are
- * {@link Block#image} blocks following the paragraph's block. An embedded Excel object is
+ * {@link DocxBlock#image} blocks following the paragraph's block. An embedded Excel object is
  * the text {@link #excelIgnored} in its paragraph. Pictures in table cells, VML pictures (w:pict)
  * and linked (external) pictures are not collected.</p>
  *
@@ -70,7 +70,7 @@ public class DocxWalker {
 	/** the text an embedded Excel object (w:object, ProgID Excel.*) is imported as */
 	public static final String excelIgnored = "[excel object is ignored in semantic-doc 0.1.1]";
 
-	public static List<Block> blocks(String docxPath) throws Exception {
+	public static List<DocxBlock> blocks(String docxPath) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new File(docxPath));
 		DocxWalker w = new DocxWalker(pkg);
 		w.walk(pkg.getMainDocumentPart().getContent(), "body");
@@ -80,7 +80,7 @@ public class DocxWalker {
 	final WordprocessingMLPackage pkg;
 	final PropertyResolver resolver;
 	final Map<String, Style> stylesById = new HashMap<>();
-	final List<Block> blocks = new ArrayList<>();
+	final List<DocxBlock> blocks = new ArrayList<>();
 
 	DocxWalker(WordprocessingMLPackage pkg) throws Exception {
 		this.pkg = pkg;
@@ -107,12 +107,12 @@ public class DocxWalker {
 		}
 	}
 
-	Block paragraph(P p, String src) {
+	DocxBlock paragraph(P p, String src) {
 		PPr direct = p.getPPr();
 		String styleId = (direct != null && direct.getPStyle() != null)
 				? direct.getPStyle().getVal() : "Normal";
 		Style st = stylesById.get(styleId);
-		Block b = new Block(Block.p, src)
+		DocxBlock b = new DocxBlock(DocxBlock.p, src)
 				.style(styleId, (st != null && st.getName() != null) ? st.getName().getVal() : styleId)
 				.text(text(p));
 		runs(p.getContent(), null, b.runs);
@@ -146,7 +146,7 @@ public class DocxWalker {
 	}
 
 	/**
-	 * Add an {@link Block#image} block for each embedded picture (w:drawing) of the paragraph,
+	 * Add an {@link DocxBlock#image} block for each embedded picture (w:drawing) of the paragraph,
 	 * src: the paragraph's + "/pic/" + index, text: the picture's file name.
 	 */
 	void pictures(P p, String src) {
@@ -154,7 +154,7 @@ public class DocxWalker {
 		embeds(p, parts);
 		for (int i = 0; i < parts.size(); i++) {
 			String part = parts.get(i);
-			blocks.add(new Block(Block.image, src + "/pic/" + i)
+			blocks.add(new DocxBlock(DocxBlock.image, src + "/pic/" + i)
 					.res(part)
 					.text(part.substring(part.lastIndexOf('/') + 1)));
 		}
@@ -267,8 +267,8 @@ public class DocxWalker {
 		return (v == null || v.intValue() >= 9) ? null : v.intValue(); // 9 = body text
 	}
 
-	Block table(Tbl tbl, String src) {
-		Block b = new Block(Block.table, src);
+	DocxBlock table(Tbl tbl, String src) {
+		DocxBlock b = new DocxBlock(DocxBlock.table, src);
 		List<String> rows = new ArrayList<>();
 		for (Object ro : tbl.getContent()) {
 			if (!(XmlUtils.unwrap(ro) instanceof Tr tr)) continue;

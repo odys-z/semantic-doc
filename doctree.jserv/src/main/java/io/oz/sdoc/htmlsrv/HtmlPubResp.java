@@ -2,11 +2,8 @@ package io.oz.sdoc.htmlsrv;
 
 import java.util.ArrayList;
 
-import io.odysz.anson.AnsonField;
 import io.odysz.semantic.jprotocol.AnsonResp;
-import io.odysz.semantic.meta.DocRef;
 import io.oz.sdoc.SDocRef;
-import io.oz.sdoc.puck.PuckNode;
 
 /**
  * Response to {@link HtmlPubReq}, from synode to html-service/ResPathTier.

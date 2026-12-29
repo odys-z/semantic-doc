@@ -19,3 +19,4 @@ RemoteSystemsTempFiles
 /src/test/res/story/*
 !/src/test/res/story/.keep
 /src/test/res/move/
+/src/test/res/synpkg/

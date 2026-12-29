@@ -140,7 +140,7 @@ class HtmlBuildTest {
 		// recorded in the volume, answered as a file
 		Rstree db = tier.rstDbHlp();
 		assertEquals("$VOLUME_BUILD/ody/doctree.html/" + docId + ".zip",
-				DAHelper.getValstr(db.st, "doctree.B", db.docm, db.docm.htmlUri, db.docm.pk, docId));
+				DAHelper.getValstr(db.st, "doctree.B", db.sdocm, db.sdocm.htmlUri, db.sdocm.pk, docId));
 		assertTrue(new File(built.doc.htmlUri).isAbsolute(), built.doc.htmlUri);
 
 		// the package: the pages, the picture and the theme

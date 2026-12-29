@@ -22,15 +22,17 @@ import io.odysz.semantics.SemanticObject;
 import io.odysz.semantics.x.SemanticException;
 import io.odysz.transact.sql.Insert;
 import io.odysz.transact.sql.Statement;
+import io.odysz.transact.sql.Update;
 import io.odysz.transact.sql.parts.Logic.op;
 import io.odysz.transact.sql.parts.Resulving;
 import io.odysz.transact.sql.parts.condition.Condit;
+import io.odysz.transact.sql.parts.condition.ExprPart;
 import io.odysz.transact.sql.parts.condition.Funcall;
 import io.odysz.transact.x.TransException;
 import io.odysz.semantic.meta.DocRef;
 import io.odysz.semantic.meta.ExpDocTableMeta;
 import io.odysz.semantic.DASemantics.ShExtFilev2;
-import io.oz.sdoc.DocResHelper;
+import io.oz.sdoc.DocRes;
 import io.oz.sdoc.SDocRef;
 
 /**
@@ -41,7 +43,8 @@ import io.oz.sdoc.SDocRef;
  * <ul>
  * <li>{@link #save(String, String, PuckNode, IUser)}: a new story, or the page replacing its blocks;</li>
  * <li>{@link #commit(String, IUser)}: the media's pids mapped to their io_oz_synuid, by the album's records
- *     ({@link #album}), the committed page written to {@link DocResHelper#storypage(String, String)} (the story's htmlUri);</li>
+ *     ({@link #album}), the committed page written to {@link DocRes#storypage(String, String)}, recorded
+ *     in the album as the user's doc, synchronized (the story's htmlSynuid), since 0.1.9;</li>
  * <li>{@link #resources(String)}: the committed page's media, synuid → file, the resources
  *     html-service keeps of a published story.</li>
  * </ul>
@@ -54,7 +57,7 @@ public class StoryPages {
 
 	final String conn;
 	final DATranscxt st;
-	final DocResHelper res;
+	final DocRes res;
 	final IUser robot;
 
 	public final S_StoriesMeta storym;
@@ -72,7 +75,7 @@ public class StoryPages {
 		return this;
 	}
 
-	public StoryPages(String conn, DATranscxt st, DocResHelper res, IUser robot,
+	public StoryPages(String conn, DATranscxt st, DocRes res, IUser robot,
 			S_StoriesMeta storym, S_StoryNodesMeta nodem) {
 		this.conn = conn;
 		this.st = st;
@@ -111,20 +114,22 @@ public class StoryPages {
 				.rs(0));
 	}
 
-	ArrayList<SDocRef> stories(AnResultset rs) throws SQLException {
+	ArrayList<SDocRef> stories(AnResultset rs) throws TransException, SQLException {
 		ArrayList<SDocRef> docs = new ArrayList<SDocRef>();
 		while (rs.next())
 			docs.add(story(rs));
 		return docs;
 	}
 
-	SDocRef story(AnResultset rs) throws SQLException {
+	SDocRef story(AnResultset rs) throws TransException, SQLException {
 		SDocRef d = new SDocRef(rs.getString(storym.pk), rs.getString(storym.title), rs.getString(storym.creator));
 		d.mime     = SDocRef.Kind.story;
 		d.subtitle = rs.getString(storym.subtitle);
 		d.template = rs.getString(storym.template);
 		d.cover    = rs.getString(storym.cover);
-		d.htmlUri  = res == null ? rs.getString(storym.htmlUri) : res.resolve(rs.getString(storym.htmlUri));
+		// the page's record (htmlSynuid), or a page before 0.8.5 (DB-PICKING-0.8.5 s_stories.htmlUri)
+		d.htmlUri  = res == null ? rs.getString(storym.htmlUri)
+				: res.packagePath(rs.getString(storym.htmlSynuid, (String) null), rs.getString(storym.htmlUri), robot);
 		d.builtAt  = rs.getString(storym.builtAt);
 		d.builtBy  = rs.getString(storym.builtBy);
 		d.pubpath  = rs.getString(storym.pubpath);
@@ -254,9 +259,12 @@ public class StoryPages {
 	/**
 	 * Commit a story: every media's pid (the album node's id) mapped to the record's io_oz_synuid
 	 * (node.synuid), the blocks saved so, and the committed page written to
-	 * {@link DocResHelper#storypage(String, String)}, the story's htmlUri; the cover is the first hero's media.
+	 * {@link DocRes#storypage(String, String)}; the cover is the first hero's media.
+	 * 
+	 * <p>With the album configured ({@link DocRes#synpackages()}), the page is recorded there as the
+	 * user's doc, synchronized (htmlSynuid), and the story's htmlUri, a page before 0.8.5, is cleared
+	 * (DB-PICKING-0.8.5 s_stories.htmlUri). Otherwise it's a file, recorded by its uri.</p>
 	 *
-	 * @param media where the media are, see {@link MediaSource#extfiles(String, String)}
 	 * @return the story's header
 	 * @throws SemanticException a media not found, listing them
 	 */
@@ -291,9 +299,17 @@ public class StoryPages {
 		f.getParentFile().mkdirs();
 		Files.write(f.toPath(), page.toBlock().getBytes(StandardCharsets.UTF_8));
 
-		st.update(storym.tbl, usr)
-			.nv(storym.htmlUri, res.dburi(d.creator, f))
-			.nv(storym.builtAt, Funcall.now())
+		Update u = st.update(storym.tbl, usr);
+		if (res.synpackages()) {
+			String old = DAHelper.getValstr(st, conn, storym, storym.htmlSynuid, storym.pk, storyId);
+			u.nv(storym.htmlSynuid, res.synpackage(f, "application/json", old, usr))
+			 .nv(storym.htmlUri, new ExprPart());
+		}
+		else
+			u.nv(storym.htmlUri, res.dburi(d.creator, f))
+			 .nv(storym.htmlSynuid, new ExprPart());
+
+		u.nv(storym.builtAt, Funcall.now())
 			.nv(storym.builtBy, usr.uid())
 			.nv(storym.cover, cover)
 			.nv(storym.dirty, 0)

@@ -28,10 +28,12 @@ import io.odysz.semantics.IUser;
 import io.odysz.semantics.x.SemanticException;
 import io.odysz.transact.x.TransException;
 import io.odysz.semantic.meta.DocRef;
+import io.oz.sdoc.DocRes;
+import io.oz.syn.SyndomContext;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.Rstree;
-import io.oz.sdoc.docx.IBlockParser;
-import io.oz.sdoc.docx.Importer;
+import io.oz.sdoc.docx.IDocxBlockParser;
+import io.oz.sdoc.docx.DocxImporter;
 import io.oz.sdoc.puck.PuckNode;
 import io.oz.sdoc.puck.Pucktree;
 import io.oz.sdoc.puck.ResPublisher;
@@ -46,11 +48,11 @@ import io.oz.sdoc.rst.HtmlBuilder;
  * <p>The working copy is in its own db ({@link Rstree}), connection {@link #conn(String, String)},
  * set up at the first request.
  * Served: every action of {@link DoctreeReq.A}; {@link DoctreeReq.A#importDocx} with
- * {@link #importer(DocRef, IBlockParser)}. Tree changes are SemanticTree.onModifyTree()'s,
+ * {@link #importer(DocRef, IDocxBlockParser)}. Tree changes are SemanticTree.onModifyTree()'s,
  * with the doc's rules in {@link S_DocNodeMeta}.</p>
  *
  * <p>The session is verified ({@link #onPost(AnsonMsg, HttpServletResponse)}); its user is the
- * creator of the docs he imports, the owner of their resource folders ({@link DocResHelper}).</p>
+ * creator of the docs he imports, the owner of their resource folders ({@link DocRes}).</p>
  *
  * @author ody
  */
@@ -67,11 +69,11 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 	String synode;
 	/** the album, the doc table of the docx files and the stories' media, {@link DocRef#docm} */
 	DocRef source;
-	IBlockParser parser;
+	IDocxBlockParser parser;
 
 	/** created by {@link #rstDbHlp()} at the first request needing it */
 	Rstree rstDbHlp;
-	Importer importer;
+	DocxImporter importer;
 
 	/** the user of {@link #handle(DoctreeReq)}, without a session (tests), and of the db's logs */
 	final IUser robot = new JRobot();
@@ -102,9 +104,33 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 	 * @param parser e.g. {@link io.oz.sdoc.docx.DocxWalker#blocks(String)}
 	 * @return this
 	 */
-	public DoctreeTier importer(DocRef source, IBlockParser parser) {
+	public DoctreeTier importer(DocRef source, IDocxBlockParser parser) {
 		this.source = source;
 		this.parser = parser;
+		return packages();
+	}
+
+	/** the synode's domain, for the packages' records to be synchronized, see {@link #domx(SyndomContext)} */
+	SyndomContext domx;
+
+	/**
+	 * Record the doc trees' html packages and the stories' committed pages in the album ({@link #source}),
+	 * as the editing users' docs, synchronized, see {@link DocRes#synpackage(java.io.File, String, String, IUser)}.
+	 * Without it, they are files recorded by their uris, as the demo server, without a synode.
+	 * 
+	 * @param domx the synode's domain, e.g. jserv-album's syngleton.domanager(domain)
+	 * @return this
+	 * @since 0.1.9
+	 */
+	public DoctreeTier domx(SyndomContext domx) {
+		this.domx = domx;
+		return packages();
+	}
+
+	/** the album and the domain, to the volume's helper, if the working copy is set up */
+	DoctreeTier packages() {
+		if (rstDbHlp != null && rstDbHlp.res != null)
+			rstDbHlp.res.packages(source, domx);
 		return this;
 	}
 
@@ -118,12 +144,13 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 		if (rstDbHlp == null && conn != null) {
 			rstDbHlp = Rstree.setup(conn, false);
 			if (parser != null)
-				importer = new Importer(conn, rstDbHlp, source, parser);
+				importer = new DocxImporter(conn, rstDbHlp, source, parser);
+			packages();
 		}
 		return rstDbHlp;
 	}
 
-	public Importer importer() { return importer; }
+	public DocxImporter importer() { return importer; }
 
 	/** the puck tree, the stories, in the same db: created by {@link #puck()} at the first request needing it */
 	Pucktree puckDbHlp;
@@ -333,7 +360,8 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 		if (treeHlp.doc(req.docId) == null)
 			throw new SemanticException("Doc-tree tier: no such doc: %s", req.docId);
 
-		SDocRef doc = treeHlp.commit(req.docId, robot);
+		// the session's user: a story's page is recorded as his doc
+		SDocRef doc = treeHlp.commit(req.docId, usr);
 		DoctreeResp rsp = new DoctreeResp().doc(doc);
 		if (treeHlp == puckDbHlp)
 			return rsp;

@@ -1,5 +1,6 @@
 package io.oz.sdoc;
 
+import static io.odysz.common.LangExt.ifnull;
 import static io.odysz.common.LangExt.isblank;
 
 import java.io.File;
@@ -7,13 +8,24 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.sql.SQLException;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import org.apache.commons.io.FileUtils;
 
-import io.odysz.common.EnvPath;
+import io.odysz.module.rs.AnResultset;
+import io.odysz.semantic.DATranscxt;
+import io.odysz.semantic.meta.DocRef;
+import io.odysz.semantic.meta.ExpDocTableMeta;
+import io.odysz.semantic.tier.docs.DocUtils;
+import io.odysz.semantic.tier.docs.ExpSyncDoc;
+import io.odysz.semantics.IUser;
 import io.odysz.transact.sql.parts.ExtFilePaths;
+import io.odysz.transact.sql.parts.condition.Funcall;
+import io.odysz.transact.x.TransException;
+import io.oz.syn.DBSynTransBuilder;
+import io.oz.syn.SyndomContext;
 
 /**
  * Resources (pictures/html-page) of the synode in the working copy
@@ -22,9 +34,13 @@ import io.odysz.transact.sql.parts.ExtFilePaths;
  * e.g. $VOLUME_HOME/ody/doctree.html/X.000A.zip, composed and resolved by {@link ExtFilePaths}. The volume
  * can be moved: only its environment variable, of settings.json, changes.</p>
  *
+ * <p>Since 0.1.9, a doc's html package and a story's committed page are records of the album (h_photos),
+ * created as the user's docs, the same way as a client's push, so that they are synchronized, see
+ * {@link #synpackage(File, String, String, IUser)}.</p>
+ *
  * @author ody
  */
-public class DocResHelper {
+public class DocRes {
 	/** the resources' folder of a user, in his folder of the synode's volume */
 	public static final String folder = "doctree.temp";
 
@@ -40,10 +56,126 @@ public class DocResHelper {
 	 * @param volume the folder of the doc-tree db
 	 * @param volroot the volume's variable, e.g. "$VOLUME_HOME", or the folder if there isn't one
 	 */
-	public DocResHelper(String webinf, String volume, String volroot) {
+	public DocRes(String webinf, String volume, String volroot) {
 		this.webinf  = webinf;
 		this.volume  = new File(volume);
 		this.volroot = volroot;
+	}
+
+	/**
+	 * The folder of the packages' records in the album, also the prefix of their client paths:
+	 * io.oz.semantic-doc.html/&lt;docId&gt;.zip, io.oz.semantic-doc.html/&lt;storyId&gt;.page.json.
+	 * @since 0.1.9
+	 */
+	public static final String synfolder = "io.oz.semantic-doc.html";
+
+	/** the album, h_photos, where the packages are recorded */
+	DocRef docref;
+	/** the synode's domain, for the packages' records to be synchronized */
+	SyndomContext domx;
+
+	/**
+	 * Record the packages in the album, synchronized.
+	 * Without one of them, the packages are files of {@link #htmlfolder}, recorded by their uris
+	 * (htmlUri), e.g. the demo server, without a synode.
+	 * 
+	 * @param album the album's doc table, e.g. h_photos'
+	 * @param domx the synode's domain
+	 * @return this
+	 * @since 0.1.9
+	 */
+	public DocRes packages(DocRef album, SyndomContext domx) {
+		this.docref = album;
+		this.domx  = domx;
+		return this;
+	}
+
+	/** @return true if the packages are recorded in the album, see {@link #packages(DocRef, SyndomContext)} */
+	public boolean synpackages() {
+		return docref != null && docref.docm != null && domx != null;
+	}
+
+	/**
+	 * Record a package as the user's doc in the h_photos, the same way as a client's push (ExpDoctier's
+	 * block chain), so that it is synchronized: the syn-change semantics is triggered, as by ef2.0.
+	 * 
+	 * <p>The record of the earlier package, if any, is deleted first, also synchronized: replacing a package
+	 * is delete &amp; insert. So is a record of the same client path, e.g. left by a failed build.</p>
+	 * 
+	 * @param file the built package, in {@link #htmlfolder}, moved to the record's path
+	 * @param mime e.g. "application/zip"
+	 * @param old the earlier package's io_oz_synuid, htmlSynuid; null: none
+	 * @param usr the editing user, of an org; his device, or this synode's id if the session has none,
+	 * is the record's device
+	 * @return the record's io_oz_synuid, the new htmlSynuid
+	 * @since 0.1.9
+	 */
+	public String synpackage(File file, String mime, String old, IUser usr) throws Exception {
+		ExpDocTableMeta m = docref.docm;
+		String conn = m.conn();
+		DBSynTransBuilder b = new DBSynTransBuilder(domx);
+
+		String device = ifnull(usr.deviceId(), domx.synode);
+		String clientpath = synfolder + "/" + file.getName();
+
+		if (!isblank(old))
+			DocUtils.delSynfile(b, conn, old, usr, m);
+		b.delete(m.tbl, usr)
+			.whereEq(m.device, device)
+			.whereEq(m.fullpath, clientpath)
+			.d(b.instancontxt(conn, usr));
+
+		ExpSyncDoc doc = new ExpSyncDoc()
+				.clientname(file.getName())
+				.clientpath(clientpath)
+				.folder(synfolder)
+				.device(device)
+				.mime(mime)
+				.size(file.length()); // org: the user's, see DocUtils.createFileBy64()
+
+		String pid = DocUtils.createSynfile(b, conn, doc, file.getAbsolutePath(), usr, m);
+		return synuid(b, conn, pid, usr);
+	}
+
+	/** @return the record's io_oz_synuid */
+	String synuid(DATranscxt b, String conn, String pid, IUser usr) throws TransException, SQLException {
+		ExpDocTableMeta m = docref.docm;
+		AnResultset rs = (AnResultset) b.select(m.tbl)
+				.col(m.io_oz_synuid)
+				.whereEq(m.pk, pid)
+				.rs(b.instancontxt(conn, usr))
+				.rs(0);
+		return rs.next() ? rs.getString(m.io_oz_synuid) : null;
+	}
+
+	/**
+	 * A package's file on this synode.
+	 * 
+	 * @param synuid htmlSynuid, the package's record
+	 * @param dburi htmlUri, a package before 0.8.5, read only if synuid is blank
+	 * (DB-PICKING-0.8.5 s_docs.htmlUri, DB-PICKING-0.8.5 s_stories.htmlUri)
+	 * @return the absolute path; null if the record isn't here, or not synchronized yet (its uri is a doc-ref),
+	 * or the album isn't configured
+	 * @since 0.1.9
+	 */
+	public String packagePath(String synuid, String dburi, IUser usr) throws TransException, SQLException {
+		if (isblank(synuid))
+			return resolve(dburi);
+		if (docref == null || docref.docm == null)
+			return null;
+
+		ExpDocTableMeta m = docref.docm;
+		DATranscxt st = new DATranscxt(m.conn());
+		AnResultset rs = (AnResultset) st.select(m.tbl)
+				.col(m.uri)
+				.col(Funcall.isEnvelope(m.uri), ExpDocTableMeta.isDocRef)
+				.whereEq(m.io_oz_synuid, synuid)
+				.rs(st.instancontxt(m.conn(), usr))
+				.rs(0);
+		if (!rs.next() || rs.getInt(ExpDocTableMeta.isDocRef, 0) != 0)
+			return null;
+		String path = ExtFilePaths.decodeUriPath(rs.getString(m.uri));
+		return isblank(path) ? null : path;
 	}
 
 	/**

@@ -16,7 +16,7 @@ class DocxWalkerTest {
 
 	@Test
 	void tricky() throws Exception {
-		List<Block> blocks = DocxWalker.blocks("src/test/res/tricky.docx");
+		List<DocxBlock> blocks = DocxWalker.blocks("src/test/res/tricky.docx");
 
 		// "src kind style outline num text"
 		assertArrayEquals(new String[] {
@@ -43,7 +43,7 @@ class DocxWalkerTest {
 	 */
 	@Test
 	void media() throws Exception {
-		List<Block> blocks = DocxWalker.blocks("src/test/res/media.docx");
+		List<DocxBlock> blocks = DocxWalker.blocks("src/test/res/media.docx");
 		assertEquals(14, blocks.size());
 
 		// "src kind text res"
