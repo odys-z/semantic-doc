@@ -35,6 +35,7 @@ import io.odysz.semantic.meta.SynSessionMeta;
 import io.odysz.semantic.meta.SynSubsMeta;
 import io.odysz.semantic.meta.SynchangeBuffMeta;
 import io.odysz.semantic.meta.SynodeMeta;
+import io.odysz.semantic.meta.SyntityMeta;
 import io.odysz.semantic.util.DAHelper;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.SemanticObject;
@@ -49,7 +50,11 @@ import io.oz.sdoc.tier.DoctreeReq;
 import io.oz.sdoc.tier.DoctreeResp;
 import io.oz.sdoc.tier.DoctreeTier;
 import io.oz.syn.DBSynTransBuilder;
+import io.oz.syn.DBSyntableBuilder;
 import io.oz.syn.Docheck;
+import io.oz.syn.ExchangeBlock;
+import io.oz.syn.ExessionAct;
+import io.oz.syn.ExessionPersist;
 import io.oz.syn.SynodeMode;
 import io.oz.syn.SyndomContext;
 import io.oz.syn.registry.Syntities;
@@ -59,12 +64,18 @@ import io.oz.syn.registry.Syntities;
  * editing user's docs, the same way as a client's push, so that they are synchronized: each is logged
  * by the syn-change semantics, with the peers subscribed. Replacing one is delete &amp; insert, also from
  * another device of the user. A package before 0.8.5, a file of htmlUri, is still answered.
+ * 
+ * <p>Each step is exchanged with the peer R, in this process ({@link T_Synexchange}): R gets the records,
+ * as doc-refs, and the replaced one deleted. Downloading a doc-ref's file is docsync.jserv's work, over
+ * http, not tested here.</p>
  */
 class SynPackagesTest {
 	static final String webinf = "src/test/res/WEB-INF";
 	static final String $vol = "$VOLUME_SYNPKG";
 	static final String aconn = "synpkg.album";
 	static final String synode = "Q";
+	/** the peer R's album */
+	static final String rconn = "synpkg.album-r";
 
 	/** Ody's sessions on his two devices */
 	static IUser ody(String device) {
@@ -80,8 +91,7 @@ class SynPackagesTest {
 	static String conn;
 	static DoctreeTier tier;
 	static T_PhotoMeta phm;
-	static SynChangeMeta chm;
-	static SynSubsMeta sbm;
+	static T_PhotoMeta rphm;
 
 	@Test
 	void testPackageRecords() throws Exception {
@@ -89,6 +99,7 @@ class SynPackagesTest {
 		FileUtils.deleteQuietly(volume);
 		assertTrue(volume.mkdirs());
 		System.setProperty($vol.substring(1), volume.getPath());
+		System.setProperty($vol.substring(1) + "_R", new File(volume, "r").getPath());
 
 		Configs.init(webinf);
 		Connects.init(webinf);
@@ -96,11 +107,14 @@ class SynPackagesTest {
 		DatasetCfg.init(webinf);
 		Rstree db = Rstree.setup(conn, true);
 
-		DocRef album = album(volume);
-		SyndomContext domx = new Docheck(null, "zsu", aconn, synode, SynodeMode.peer, 16, phm, null, false).synb.syndomx;
+		phm  = album(aconn, new File(volume, "album.db"), "semantics-synpkg.xml", "syntity-synpkg.json", synode);
+		rphm = album(rconn, new File(volume, "r/album.db"), "semantics-synpkg-r.xml", "syntity-synpkg-r.json", "R");
+		DBSyntableBuilder qsynb = new Docheck(null, "zsu", aconn, synode, SynodeMode.peer, 16, phm, null, false).synb;
+		DBSyntableBuilder rsynb = new Docheck(null, "zsu", rconn, "R", SynodeMode.peer, 16, rphm, null, false).synb;
+
 		tier = new DoctreeTier(HtmlTestPort.doctree).conn(conn, synode)
-				.importer(album, DocxWalker::blocks)
-				.domx(domx);
+				.importer(new DocRef().docm(phm), DocxWalker::blocks)
+				.domx(qsynb.syndomx);
 		tier.rstDbHlp();
 
 		// 1. a doc built on Ody's phone: the package is his doc, logged for the peers
@@ -139,6 +153,14 @@ class SynPackagesTest {
 		assertTrue(pkg.getPath().startsWith(volume.getPath()), pkg.getPath());
 		assertArrayEquals(new byte[] {1}, Files.readAllBytes(pkg.toPath()));
 
+		exchange(qsynb, rsynb);
+		rec = record(rconn, rphm, synuid1);
+		assertTrue(rec.next(), "R hasn't got the package.");
+		assertTrue(Anson.startEnvelope(rec.getString(rphm.uri)), rec.getString(rphm.uri)); // a doc-ref, its file to be downloaded
+		assertEquals(DocRes.synfolder + "/" + docId + ".zip", rec.getString(rphm.fullpath));
+		assertEquals("ody-phone", rec.getString(rphm.device));
+		assertEquals(1, docrefs(synuid1)); // queued for downloading from Q
+
 		// 2. built again on his laptop: the phone's record is deleted, both logged
 		Files.write(zip.toPath(), new byte[] {2});
 		db.built(docId, zip, "rtd-0.8", ody2);
@@ -153,6 +175,15 @@ class SynPackagesTest {
 		assertEquals(1, changes(synuid1, CRUD.D));
 		assertEquals(1, changes(synuid2, CRUD.C));
 		assertArrayEquals(new byte[] {2}, Files.readAllBytes(new File(db.doc(docId).htmlUri).toPath()));
+
+		exchange(qsynb, rsynb);
+		assertFalse(record(rconn, rphm, synuid1).next(), "R still has the replaced package.");
+		rec = record(rconn, rphm, synuid2);
+		assertTrue(rec.next(), "R hasn't got the new package.");
+		assertEquals("ody-laptop", rec.getString(rphm.device));
+		assertEquals(0, docrefs(synuid1));
+		assertEquals(1, docrefs(synuid2));
+		assertEquals(1, DAHelper.count(new DATranscxt(rconn), rconn, rphm.tbl, rphm.folder, DocRes.synfolder));
 
 		// 3. a story committed in Ody's session: the page is his doc too
 		DoctreeReq save = new DoctreeReq("/sdoc");
@@ -172,6 +203,12 @@ class SynPackagesTest {
 		assertEquals(1, changes(pageuid, CRUD.C));
 		assertTrue(new String(Files.readAllBytes(new File(story.htmlUri).toPath())).contains("Three days in the tea hills"));
 
+		exchange(qsynb, rsynb);
+		rec = record(rconn, rphm, pageuid);
+		assertTrue(rec.next(), "R hasn't got the story's page.");
+		assertEquals(DocRes.synfolder + "/" + storyId + ".page.json", rec.getString(rphm.fullpath));
+		assertEquals(1, docrefs(pageuid));
+
 		// 4. a doc built before 0.8.5: its package is the file of htmlUri, until built again
 		String docId0 = ((SemanticObject) st.insert(docm.tbl, ody1)
 				.nv(docm.synode, synode)
@@ -182,22 +219,27 @@ class SynPackagesTest {
 		assertEquals(new File(volume, "ody/doctree.html/old.zip"), new File(db.doc(docId0).htmlUri));
 
 		Connects.removeSqlite(conn);
+		Connects.removeSqlite(aconn);
+		Connects.removeSqlite(rconn);
 	}
 
 	/**
-	 * The album: h_photos in its own db, with the syn tables, the semantics and the syntity registry of a
-	 * synode of domain zsu, whose peers are R and S.
+	 * An album: h_photos in its own db, with the syn tables, the semantics and the syntity registry of a
+	 * synode of domain zsu, Q, R or S.
+	 * @param smtcs the semantics, of WEB-INF; h_photos' ef2.0 of the synode's volume
+	 * @param syntities the syntity registry, of WEB-INF
+	 * @return h_photos' meta
 	 */
-	static DocRef album(File volume) throws Exception {
-		Connects.addSqlite(aconn, new File(volume, "album.db").getPath(), "semantics-synpkg.xml");
+	static T_PhotoMeta album(String aconn, File dbfile, String smtcs, String syntities, String synid) throws Exception {
+		dbfile.getParentFile().mkdirs();
+		Connects.addSqlite(aconn, dbfile.getPath(), smtcs);
 		DATranscxt.configRoot(webinf, new File(".").getAbsolutePath());
 
-		phm = new T_PhotoMeta(aconn);
-		chm = new SynChangeMeta(aconn);
-		sbm = new SynSubsMeta(chm, aconn);
-		SynodeMeta snm = new SynodeMeta(aconn);
-		SemanticTableMeta.setupSqliTables(aconn, true, snm, chm, sbm, new SynchangeBuffMeta(chm, aconn),
-				new SynDocRefMeta(aconn), new PeersMeta(aconn), new SynSessionMeta(aconn), phm);
+		T_PhotoMeta phm = new T_PhotoMeta(aconn);
+		SynChangeMeta chm = new SynChangeMeta(aconn);
+		SemanticTableMeta.setupSqliTables(aconn, true, new SynodeMeta(aconn), chm, new SynSubsMeta(chm, aconn),
+				new SynchangeBuffMeta(chm, aconn), new SynDocRefMeta(aconn), new PeersMeta(aconn),
+				new SynSessionMeta(aconn), phm);
 
 		ArrayList<String> sqls = new ArrayList<String>();
 		sqls.add("insert into syn_node (synid, org, mac, nyq, domain, oper, optime, io_oz_synuid) values "
@@ -207,13 +249,23 @@ class SynPackagesTest {
 		Connects.commit(aconn, DATranscxt.dummyUser(), sqls);
 		Connects.clearMeta(aconn);
 
-		Syntities regists = Syntities.load(webinf, "syntity-synpkg.json", (reg) -> phm);
-		DBSynTransBuilder.synSemantics(new DATranscxt(aconn), aconn, synode, regists);
-		return new DocRef().docm(phm);
+		// before loading the domain's context, as DBSyntableTest: the initial state of the last exchanges
+		SyndomContext.incN0Stamp(aconn, new SynodeMeta(aconn), synid, "zsu");
+
+		Syntities regists = Syntities.load(webinf, syntities, (reg) -> phm);
+		for (SyntityMeta m : regists.metas.values())
+			m.replace();
+		DBSynTransBuilder.synSemantics(new DATranscxt(aconn), aconn, synid, regists);
+		return phm;
 	}
 
 	/** the album's record of a synuid, before the first row */
 	static AnResultset record(String synuid) throws Exception {
+		return record(aconn, phm, synuid);
+	}
+
+	/** the record of a synuid in an album, before the first row */
+	static AnResultset record(String aconn, T_PhotoMeta phm, String synuid) throws Exception {
 		DATranscxt st = new DATranscxt(aconn);
 		AnResultset rs = (AnResultset) st.select(phm.tbl)
 				.whereEq(phm.io_oz_synuid, synuid)
@@ -222,8 +274,15 @@ class SynPackagesTest {
 		return rs.beforeFirst();
 	}
 
+	/** count of R's doc-refs of a record, to be downloaded (syn_docref) */
+	static int docrefs(String synuid) throws Exception {
+		SynDocRefMeta rfm = new SynDocRefMeta(rconn);
+		return DAHelper.count(new DATranscxt(rconn), rconn, rfm.tbl, rfm.io_oz_synuid, synuid);
+	}
+
 	/** count of syn_change's logs of the record */
 	static int changes(String synuid, String crud) throws Exception {
+		SynChangeMeta chm = new SynChangeMeta(aconn);
 		DATranscxt st = new DATranscxt(aconn);
 		return ((AnResultset) st.select(chm.tbl)
 				.whereEq(chm.uids, synuid)
@@ -234,6 +293,8 @@ class SynPackagesTest {
 
 	/** count of the peers subscribing the record's last change */
 	static int subscriptions(String synuid) throws Exception {
+		SynChangeMeta chm = new SynChangeMeta(aconn);
+		SynSubsMeta sbm = new SynSubsMeta(chm, aconn);
 		DATranscxt st = new DATranscxt(aconn);
 		return ((AnResultset) st.select(sbm.tbl, "sb")
 				.j(chm.tbl, "ch", "sb.%s = ch.%s", sbm.changeId, chm.pk)
@@ -251,5 +312,31 @@ class SynPackagesTest {
 	static DoctreeResp ok(AnsonMsg<? extends AnsonResp> msg) {
 		assertEquals(MsgCode.ok, msg.code(), msg.body(0).msg());
 		return (DoctreeResp) msg.body(0);
+	}
+
+	/**
+	 * Exchange the changes of the two synodes, both ways, the client initiating.
+	 * @param srv the server's builder
+	 * @param cli the client's builder
+	 */
+	public static void exchange(DBSyntableBuilder srv, DBSyntableBuilder cli) throws Exception {
+		ExessionPersist cp = new ExessionPersist(cli, srv.syndomx.synode);
+		ExchangeBlock ini = cli.initExchange(cp);
+
+		ExessionPersist sp = new ExessionPersist(srv, cli.syndomx.synode, ini);
+		ExchangeBlock rep = srv.onInit(sp, ini);
+
+		if (rep != null) {
+			cli.onInit(cp, rep);
+			while (cp.hasNextChpages(cli) || rep.synact() == ExessionAct.init || rep.hasmore()) {
+				ExchangeBlock req = cp.nextExchange(rep);
+				rep = sp.nextExchange(req);
+			}
+		}
+
+		ExchangeBlock req = cli.closexchange(cp, rep);
+		assertEquals(ExessionAct.ready, cp.exstate());
+		srv.onclosexchange(sp, req);
+		assertEquals(ExessionAct.ready, sp.exstate());
 	}
 }
