@@ -21,7 +21,6 @@ import io.odysz.semantics.IUser;
 import io.oz.sdoc.DocRes;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.Rstree;
-import io.oz.sdoc.tier.DoctreeReq.A;
 
 /**
  * The docs' resource files (pictures, videos) for the doc-tree editor and its preview, with
