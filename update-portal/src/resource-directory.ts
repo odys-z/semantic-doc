@@ -1,30 +1,29 @@
-export interface ResourceItem {
-  id?: string;
-  title?: string;
-  summary?: string;
-  url?: string;
-  image?: string;
-  category?: string;
-  tags?: string[];
-  updatedAt?: string;
-}
+// first: fetch and AbortController for IE 9 / iOS 6, before semantier is used (semantier 1.1.5+)
+import "@anclient/semantier/legacy";
+import type { UpdateItem, UpdateList, UpdateLister } from "./updates-tier";
+import { defaultTier } from "./default-tier";
+
+/** A card of the page: an item of the update list, Java io.oz.sdoc.htmlsrv.UpdateItem. */
+export type ResourceItem = UpdateItem;
 
 export interface ResourceDirectoryOptions {
-  manifestUrl?: string;
-  fallbackSelector?: string;
+  /** default: html-service's update list tier, at the page's origin, {@link defaultTier} */
+  tier?: UpdateLister;
   chipsId?: string;
+  monthsId?: string;
   searchId?: string;
   statusId?: string;
   gridId?: string;
   autoInit?: boolean;
 }
 
-type ManifestPayload = ResourceItem[] | { items?: ResourceItem[] };
-
 export class ResourceDirectory {
-  private manifestUrl: string;
-  private fallbackSelector: string;
+  private tier: UpdateLister;
   private allItems: ResourceItem[] = [];
+  /** the older months not loaded yet, "yyyy-MM:count" */
+  private months: string[] = [];
+  private total: number = 0;
+  private since: string = "";
   private selectedCategory: string = "All";
   private searchQuery: string = "";
 
@@ -32,10 +31,10 @@ export class ResourceDirectory {
   private searchEl: HTMLInputElement | null;
   private statusEl: HTMLElement | null;
   private gridEl: HTMLElement | null;
+  private monthsEl: HTMLElement | null;
 
   constructor(options: ResourceDirectoryOptions = {}) {
-    this.manifestUrl = options.manifestUrl || "./index.json";
-    this.fallbackSelector = options.fallbackSelector || "fallback-index-json";
+    this.tier = options.tier || defaultTier();
 
     this.chipsEl = document.getElementById(options.chipsId || "category-chips");
     this.searchEl = document.getElementById(
@@ -43,6 +42,7 @@ export class ResourceDirectory {
     ) as HTMLInputElement | null;
     this.statusEl = document.getElementById(options.statusId || "status");
     this.gridEl = document.getElementById(options.gridId || "resource-grid");
+    this.monthsEl = document.getElementById(options.monthsId || "months");
 
     this.bindEvents();
 
@@ -52,7 +52,7 @@ export class ResourceDirectory {
   }
 
   public init(): void {
-    this.loadManifest(this.manifestUrl);
+    this.loadFirst();
   }
 
   public setCategory(category: string): void {
@@ -82,28 +82,12 @@ export class ResourceDirectory {
     return String(value || "").replace(/^\s+|\s+$/g, "");
   }
 
-  private isArray(value: unknown): value is ResourceItem[] {
+  private isArray(value: unknown): value is unknown[] {
     return Object.prototype.toString.call(value) === "[object Array]";
   }
 
-  private extractItems(parsed: ManifestPayload): ResourceItem[] {
-    if (this.isArray(parsed)) {
-      return parsed;
-    }
-    if (parsed && this.isArray(parsed.items)) {
-      return parsed.items;
-    }
-    return [];
-  }
-
-  private getFallbackItems(): ResourceItem[] {
-    var el = document.getElementById(this.fallbackSelector);
-    if (!el) {
-      return [];
-    }
-    var raw = el.textContent || el.innerText || "[]";
-    var parsed = JSON.parse(raw) as ManifestPayload;
-    return this.extractItems(parsed);
+  private extractItems(parsed: UpdateList): ResourceItem[] {
+    return parsed && this.isArray(parsed.updates) ? parsed.updates : [];
   }
 
   private getCategories(items: ResourceItem[]): string[] {
@@ -197,6 +181,11 @@ export class ResourceDirectory {
     var bannerHtml: string;
     var tagsHtml: string;
 
+    if (this.allItems.length === 0) {
+      this.gridEl.innerHTML = "";
+      return;
+    }
+
     if (filtered.length === 0) {
       this.gridEl.innerHTML =
         '<div class="status-msg">No matching resources found.</div>';
@@ -266,51 +255,105 @@ export class ResourceDirectory {
     this.gridEl.innerHTML = html;
   }
 
-  private applyItems(items: ResourceItem[], message: string): void {
-    this.allItems = items;
+  private setStatus(message: string): void {
     if (this.statusEl) {
       this.statusEl.innerHTML = this.escapeHtml(message);
     }
-    this.renderChips();
-    this.renderCards();
   }
 
-  public loadManifest(url: string): void {
+  private applyItems(items: ResourceItem[], message: string): void {
+    this.allItems = items;
+    this.setStatus(message);
+    this.renderChips();
+    this.renderCards();
+    this.renderMonths();
+  }
+
+  private shownMessage(): string {
+    if (this.total === 0 && this.allItems.length === 0) {
+      return "Nothing published yet.";
+    }
+    return (
+      this.allItems.length + " of " + this.total + " published" +
+      (this.since ? ", updated since " + this.since : "") + "."
+    );
+  }
+
+  /** The first page: the last 30 days, and the older months. */
+  public loadFirst(): void {
     var self = this;
-    var xhr = new XMLHttpRequest();
-    xhr.open("GET", url, true);
-    xhr.onreadystatechange = function () {
-      var parsed: ManifestPayload;
-      var items: ResourceItem[];
-      if (xhr.readyState !== 4) {
-        return;
+    this.tier.list(
+      undefined, // last month
+      function (parsed) {
+        var items = self.extractItems(parsed);
+        self.months = self.isArray(parsed.months) ? parsed.months.slice(0) : [];
+        self.total = typeof parsed.total === "number" ? parsed.total : items.length;
+        self.since = parsed.since || "";
+        self.applyItems(items, "");
+        self.setStatus(self.shownMessage());
+      },
+      function (message) {
+        self.months = [];
+        self.total = 0;
+        self.applyItems([], "The list of published pages isn't available. " + message);
       }
+    );
+  }
 
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          parsed = JSON.parse(xhr.responseText) as ManifestPayload;
-          items = self.extractItems(parsed);
-          self.applyItems(
-            items,
-            "Loaded " + items.length + " items from " + url + "."
-          );
-          return;
-        } catch (err) {
-          var errMsg = err instanceof Error ? err.message : String(err);
-          self.applyItems(
-            self.getFallbackItems(),
-            "Showing demo data (index.json parse error: " + errMsg + ")."
-          );
-          return;
+  /** Load an older month: its items not shown yet are added. */
+  public loadMonth(month: string): void {
+    var self = this;
+    this.setStatus("Loading " + month + "...");
+    this.tier.list(
+      month,
+      function (parsed) {
+        var shown: { [id: string]: boolean } = {};
+        var items = self.extractItems(parsed);
+        var i: number;
+        for (i = 0; i < self.allItems.length; i++) {
+          shown[self.allItems[i].id || ""] = true;
         }
+        var all = self.allItems.slice(0);
+        for (i = 0; i < items.length; i++) {
+          if (!items[i].id || !shown[items[i].id as string]) {
+            all.push(items[i]);
+          }
+        }
+        var left: string[] = [];
+        for (i = 0; i < self.months.length; i++) {
+          if (self.months[i].split(":")[0] !== month) {
+            left.push(self.months[i]);
+          }
+        }
+        self.months = left;
+        self.since = parsed.since || self.since;
+        self.applyItems(all, "");
+        self.setStatus(self.shownMessage());
+      },
+      function (message) {
+        self.setStatus(message || "The month " + month + " isn't available.");
       }
+    );
+  }
 
-      self.applyItems(
-        self.getFallbackItems(),
-        "Showing demo data (could not load " + url + ", HTTP " + xhr.status + ")."
-      );
-    };
-    xhr.send(null);
+  private renderMonths(): void {
+    if (!this.monthsEl) {
+      return;
+    }
+    var html = "";
+    var i: number;
+    var mc: string[];
+    for (i = 0; i < this.months.length; i++) {
+      mc = this.months[i].split(":");
+      html +=
+        '<button type="button" class="chip" data-month="' +
+        this.escapeHtml(mc[0]) +
+        '">' +
+        this.escapeHtml(mc[0]) +
+        (mc.length > 1 ? " (" + this.escapeHtml(mc[1]) + ")" : "") +
+        "</button>";
+    }
+    this.monthsEl.innerHTML = html ? '<span class="months-label">More: </span>' + html : "";
   }
 
   private bindEvents(): void {
@@ -323,6 +366,17 @@ export class ResourceDirectory {
         var cat = target ? target.getAttribute("data-category") : null;
         if (cat) {
           self.setCategory(cat);
+        }
+      };
+    }
+
+    if (this.monthsEl) {
+      this.monthsEl.onclick = function (e: MouseEvent) {
+        var evt = e || (window.event as unknown as MouseEvent);
+        var target = (evt ? evt.target : null) as HTMLElement | null;
+        var month = target ? target.getAttribute("data-month") : null;
+        if (month) {
+          self.loadMonth(month);
         }
       };
     }

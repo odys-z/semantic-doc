@@ -4,12 +4,15 @@
   "main": "index.js",
   "scripts": {
     "clean": "rm -rf dist/*.js",
-    "build": "webpack --config webpack.config.js"
+    "build": "webpack --config webpack.config.js",
+    "build:dev": "webpack --config webpack.config.js --env dev"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@anclient/semantier": "^1.1.5",
+    "core-js": "^3.52.0",
     "mustache": "^4.2.0"
   },
   "devDependencies": {
@@ -17,6 +20,7 @@
     "@babel/preset-env": "^8.1.5",
     "@babel/preset-typescript": "^8.1.5",
     "babel-loader": "^10.1.1",
+    "babel-plugin-polyfill-corejs3": "^1.0.0",
     "typescript": "^7.0.2",
     "webpack": "^5.113.0",
     "webpack-cli": "^7.3.3"

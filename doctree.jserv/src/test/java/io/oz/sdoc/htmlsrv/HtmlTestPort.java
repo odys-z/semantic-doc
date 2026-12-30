@@ -13,11 +13,13 @@ import io.odysz.semantics.x.SemanticException;
 
 /**
  * Ports of the tests, as html-service's (io.oz.srv.respaths.HtmlPort), which this module can't depend on:
- * {@link ResPathsTier}'s, and the local synode's it queries, io.oz.sdoc.tier.DoctreeTier.
+ * {@link ResPathsTier}'s, {@link UpdatesTier}'s, and the local synode's it queries, io.oz.sdoc.tier.DoctreeTier.
  */
 public enum HtmlTestPort implements IPort {
 	respaths(ResPathsTier.url),
 	doctree(io.oz.sdoc.tier.DoctreeTier.url),
+	/** the update list's, {@link UpdatesTier}, found by {@link ResPathsTier} by its name */
+	updates(UpdatesTier.url),
 	/** a port of a wrong url, rejected by {@link ResPathsTier}, as its or the synode's */
 	wrong("paths.serv");
 

@@ -76,9 +76,20 @@ public class DoctreeReq extends AnDatasetReq {
 		 * Localhost only, no session.
 		 */
 		public static final String published = "r/published";
+
+		/**
+		 * The local html-service's query, by io.oz.sdoc.htmlsrv.ResPathsTier: the published pages' update list,
+		 * the first page (the last 30 days, and the older months), or {@link DoctreeReq#month}'s
+		 * → {@link DoctreeResp#updates}. Localhost only, no session.
+		 * @since 0.1.8
+		 */
+		public static final String updateList = "r/updates";
 	}
 
 	public String docId;
+
+	/** for {@link A#updateList}: e.g. "2026-10"; null: the first page */
+	public String month;
 	/** for {@link A#createDoc}, {@link A#importDocx}: title etc. */
 	public SDocRef doc;
 
@@ -114,6 +125,12 @@ public class DoctreeReq extends AnDatasetReq {
 
 	public DoctreeReq(AnsonMsg<? extends AnsonBody> parent, String uri) {
 		super(parent, uri);
+	}
+
+	/** for {@link A#updateList} */
+	public DoctreeReq month(String month) {
+		this.month = month;
+		return this;
 	}
 
 	public DoctreeReq docId(String docId) {

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.time.LocalDate;
 import java.util.ArrayList;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +23,7 @@ import io.odysz.semantic.jserv.JRobot;
 import io.odysz.transact.sql.parts.condition.Funcall;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.SemanticObject;
+import io.oz.sdoc.htmlsrv.UpdateList;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.S_DocsMeta;
@@ -130,6 +132,13 @@ class DoctreePublishTest {
 		assertEquals(docId, pubs.get(1).docId);
 		assertEquals("/vol/html/doc.zip", pubs.get(1).htmlUri);
 
+		// html-service's query: the update list, of the same pages
+		UpdateList l = ok(tier.handle(updates(null))).updates;
+		assertEquals(2, l.total);
+		assertEquals(LocalDate.now().minusDays(UpdateList.days).toString(), l.since);
+		assertEquals(0, ok(tier.handle(updates("2000-01"))).updates.updates.size());
+		assertEquals(MsgCode.exSemantic, tier.handle(updates("2000-1")).code());
+
 		// the story removed
 		story = ok(doctree(DoctreeReq.A.unpublish, storyId)).doc;
 		assertNull(story.pubpath);
@@ -150,6 +159,13 @@ class DoctreePublishTest {
 	static DoctreeResp ok(AnsonMsg<? extends AnsonResp> msg) {
 		assertEquals(MsgCode.ok, msg.code(), msg.body(0).msg());
 		return (DoctreeResp) msg.body(0);
+	}
+
+	/** html-service's query of the update list */
+	static DoctreeReq updates(String month) {
+		DoctreeReq req = new DoctreeReq("/sdoc").month(month);
+		req.a(DoctreeReq.A.updateList);
+		return req;
 	}
 
 	/** The query of html-service. */

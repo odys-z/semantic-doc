@@ -1,18 +1,21 @@
 package io.oz.sdoc.htmlsrv;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -28,15 +31,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.odysz.anson.Anson;
+import io.odysz.semantic.jprotocol.AnsonMsg;
+import io.odysz.semantic.jprotocol.AnsonMsg.MsgCode;
+import io.odysz.semantic.jprotocol.AnsonResp;
 import io.odysz.semantic.jserv.WebConfig;
 import io.oz.sdoc.SDocRef;
 import io.oz.sdoc.tier.DoctreeResp;
 
 /**
- * The index page of the published docs. The synode's published docs, answered to the tier's
- * query, are {@link #synodocs}; null: the synode isn't reachable.
+ * The update list's port, {@link UpdatesTier}, asked as update-portal does (by @anclient/semantier):
+ * the first page, index.json written by {@link ResPathsTier}, and an older month's, asked of the synode.
+ * The synode's published docs, answered to the tier's queries, are {@link #synodocs}; null: the synode
+ * isn't reachable.
  */
-class ResIndexTest {
+class UpdatesTierTest {
 	@TempDir
 	static Path tmp;
 
@@ -83,6 +91,12 @@ class ResIndexTest {
 					throw new IOException("Connection refused");
 				return new DoctreeResp().docs(synodocs);
 			}
+			@Override
+			UpdateList queryUpdates(String month) throws IOException {
+				if (synodocs == null)
+					throw new IOException("Connection refused");
+				return UpdateList.of(synodocs, month, LocalDate.now());
+			}
 		};
 		tier.onUpdate(wcfg);
 		server.start();
@@ -96,94 +110,99 @@ class ResIndexTest {
 	}
 
 	@Test
-	void testIndex() throws Exception {
-		// nothing published
-		synodocs = docs();
-		assertTrue(index().contains("No docs published."));
-		assertEquals("home", get("/index.html").body());
+	void testUpdates() throws Exception {
+		String today = LocalDate.now().toString();
 
-		// published packages, with the synode's titles and creators; sorted by titles, texts escaped
-		SDocRef db = doc("db", "Doc <b> & \"c\"", "pub/b001", zip("b-1.zip", "b 1"), "2026-11-16 02:00:00");
-		SDocRef da = doc("da", "A doc 文档", "pub/a001", zip("a-1.zip", "a 1"), "2026-11-16 01:00:00");
-		synodocs = docs(db, da);
+		// published packages: one this month, one older
+		SDocRef da = doc("da", "A doc 文档", "pub/a001", zip("a-1.zip", "a 1"), today + " 01:00:00");
+		SDocRef db = doc("db", "Doc <b> & \"c\"", "pub/b001", zip("b-1.zip", "b 1"), "2025-01-16 02:00:00");
+		synodocs = docs(da, db);
 		tier.reconcile(new DoctreeResp().docs(synodocs));
-		String page = index();
-		String a = "<li><a href=\"/pub/a001/\">A doc 文档</a><span class=\"creator\">ody</span></li>";
-		String b = "<li><a href=\"/pub/b001/\">Doc &lt;b&gt; &amp; &quot;c&quot;</a><span class=\"creator\">ody</span></li>";
-		assertTrue(page.contains(a), page);
-		assertTrue(page.contains(b), page);
-		assertTrue(page.indexOf(a) < page.indexOf(b), page);
-		assertFalse(page.contains("No docs published."));
+
+		UpdateList l = updates();
+		assertEquals(LocalDate.now().minusDays(UpdateList.days).toString(), l.since);
+		// the port answers the same list
+		assertEquals(l.writtenAt, list(MsgCode.ok, null).writtenAt);
+		assertEquals(2, l.total);
+		assertEquals(1, l.updates.size());
+		UpdateItem a = l.updates.get(0);
+		assertEquals("da", a.id);
+		assertEquals("A doc 文档", a.title);
+		assertEquals(UpdateItem.doc, a.category);
+		assertEquals("/pub/a001/", a.url);
+		assertEquals("ody", a.creator);
+		assertEquals("[2025-01:1]", l.months.toString());
 
 		// the docs themselves
 		assertEquals("a 1", get("/pub/a001/").body());
 		assertEquals("b 1", get("/pub/b001/index.html").body());
 
-		// the page's urls
-		HttpResponse<String> resp = get("/pub/index.html");
-		assertEquals(200, resp.statusCode());
-		assertTrue(resp.headers().firstValue("Content-Type").get().startsWith("text/html"));
-		assertTrue(resp.body().contains(a));
-		resp = get("/pub");
-		assertEquals(302, resp.statusCode());
-		assertTrue(resp.headers().firstValue("Location").get().endsWith("/pub/"));
-
-		// a001 is no longer published, by the synode's records:
-		// the synode isn't asked again within ResPathsTier.indexFresh
-		synodocs = docs(db);
-		assertTrue(get("/pub/").body().contains(a));
-
-		// then it's not listed; the page doesn't change the paths, the next refresh does
-		page = index();
-		assertFalse(page.contains("a001"), page);
-		assertTrue(page.contains(b), page);
-		assertEquals("a 1", get("/pub/a001/").body());
+		// a title changed, not rebuilt: listed with the new title
+		SDocRef da2 = doc("da", "A doc, renamed", "pub/a001", da.htmlUri, da.builtAt);
+		synodocs = docs(da2, db);
 		tier.reconcile(new DoctreeResp().docs(synodocs));
+		assertEquals("A doc, renamed", updates().updates.get(0).title);
+
+		// a001 is no longer published
+		synodocs = docs(db);
+		tier.reconcile(new DoctreeResp().docs(synodocs));
+		l = updates();
+		assertEquals(1, l.total);
+		assertEquals(0, l.updates.size());
 		assertEquals(404, get("/pub/a001/").statusCode());
 
 		synodocs = docs();
 		tier.reconcile(new DoctreeResp().docs(synodocs));
-		assertTrue(index().contains("No docs published."));
+		l = updates();
+		assertEquals(0, l.total);
+		assertEquals("[]", l.months.toString());
 	}
 
-	/**
-	 * The synode isn't reachable, e.g. not started: the docs are the local folders, still
-	 * served after html-service restarted, with the titles of their index pages.
-	 */
+	/** An older month's list, asked of the synode. */
 	@Test
-	void testIndexLocal() throws Exception {
-		Path kept = Files.createDirectories(tier.resroot.resolve("k001"));
-		Files.writeString(kept.resolve("index.html"),
-				"<html><head><meta charset=\"utf-8\">\n<TITLE>Kept &amp; served\n  &lt;1&gt; &#8212; semantic-doc documentation</TITLE></head><body>kept 1</body></html>");
-		Path untitled = Files.createDirectories(tier.resroot.resolve("k002"));
-		Files.writeString(untitled.resolve("readme.txt"), "no index");
+	void testMonths() throws Exception {
+		SDocRef db = doc("db", "Doc b", "pub/b001", zip("b-2.zip", "b 2"), "2025-01-16 02:00:00");
+		SDocRef dc = doc("dc", "Doc c", "pub/c001", zip("c-2.zip", "c 2"), "2025-02-01 00:00:00");
+		synodocs = docs(db, dc);
 
-		ArrayList<SDocRef> docs = synodocs;
+		UpdateList l = list(MsgCode.ok, "2025-01");
+		assertEquals("2025-01-01", l.since);
+		assertEquals(1, l.updates.size());
+		assertEquals("db", l.updates.get(0).id);
+		assertNull(l.months);
+
+		list(MsgCode.exSemantic, "2025-1");
+
 		try {
 			synodocs = null;
-			String page = index();
-			assertTrue(page.contains("<li><a href=\"/pub/k001/\">Kept &amp; served &lt;1&gt;</a></li>"), page);
-			assertTrue(page.contains("<li><a href=\"/pub/k002/\">pub/k002</a></li>"), page);
-			assertTrue(get("/pub/k001/").body().contains("kept 1"));
+			list(MsgCode.exIo, "2025-01");
 		}
 		finally {
-			synodocs = docs;
+			synodocs = docs();
 		}
-
-		// the synode is back, without these docs: not listed, and removed by the refresh
-		String page = index();
-		assertFalse(page.contains("k001"), page);
-		assertFalse(page.contains("k002"), page);
-		tier.reconcile(new DoctreeResp().docs(synodocs));
-		assertEquals(404, get("/pub/k001/").statusCode());
 	}
 
-	/** @return the index page, with the synode asked */
-	static String index() throws Exception {
-		tier.indexAsked = 0;
-		HttpResponse<String> resp = get("/pub/");
-		assertEquals(200, resp.statusCode());
-		return resp.body();
+	/** Post a request to the update list's port, as update-portal does. */
+	static UpdateList list(MsgCode expect, String month) throws Exception {
+		AnsonMsg<UpdatesReq> req = new AnsonMsg<UpdatesReq>(HtmlTestPort.updates)
+				.body(new UpdatesReq().month(month).a(UpdatesReq.A.list));
+		ByteArrayOutputStream bos = new ByteArrayOutputStream();
+		req.toBlock(bos);
+
+		String json = HttpClient.newHttpClient().send(
+				HttpRequest.newBuilder(URI.create(root + "/" + HtmlTestPort.updates.url()))
+					.POST(BodyPublishers.ofByteArray(bos.toByteArray())).build(),
+				BodyHandlers.ofString()).body();
+
+		@SuppressWarnings("unchecked")
+		AnsonMsg<AnsonResp> resp = (AnsonMsg<AnsonResp>) Anson.fromJson(new ByteArrayInputStream(json.getBytes()));
+		assertEquals(expect, resp.code(), json);
+		return expect == MsgCode.ok ? ((UpdatesResp) resp.body(0)).updates : null;
+	}
+
+	/** @return update-portal's index.json, as written */
+	static UpdateList updates() throws Exception {
+		return (UpdateList) Anson.fromJson(Files.readString(tmp.resolve("home").resolve("update").resolve("index.json")));
 	}
 
 	static HttpResponse<String> get(String path) throws Exception {

@@ -128,9 +128,13 @@ class ResPathsTierTest {
 		post(MsgCode.exSemantic, A.deploy, doc("d3", "pub/a/b", zip3, "2026-11-12 03:00:00"));
 		post(MsgCode.exSemantic, A.deploy, doc("d3", "pub/..", zip3, "2026-11-12 03:00:00"));
 
-		// the docs are listed by the index page (ResIndexTest), not the folder; a doc the synode
-		// hasn't recorded yet (synodocs) is not taken down by the page
-		assertEquals(200, get("/pub/").statusCode());
+		// the docs are listed by update-portal's index.json (UpdatesTierTest), written as deployed; a doc
+		// the synode hasn't recorded yet (synodocs) is not taken down
+		String updates = Files.readString(tmp.resolve("home").resolve("update").resolve("index.json"));
+		// built on 2026-11-12: older than the first page's 30 days, counted in its month
+		UpdateList l = (UpdateList) Anson.fromJson(updates);
+		assertEquals(1, l.total);
+		assertEquals("[2026-11:1]", l.months.toString());
 		assertEquals("edition 2", get("/" + path + "/index.html").body());
 		assertEquals(path, String.join(",", tier.paths()));
 

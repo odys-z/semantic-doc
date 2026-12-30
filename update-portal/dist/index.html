@@ -267,6 +267,16 @@
       padding: 2px 9px;
       margin: 0 6px 6px 0;
     }
+
+    .months {
+      margin: 24px 0 0;
+    }
+
+    .months-label {
+      color: #94a3b8;
+      font-size: 13px;
+      margin-right: 6px;
+    }
   </style>
 </head>
 <body>
@@ -274,7 +284,7 @@
     <p class="eyebrow">RESOURCE DIRECTORY</p>
     <h1>Published Pages &amp; Index</h1>
     <p class="subtitle">
-      Loads <code>./index.json</code> over HTTP.
+      The pages published here, updated in the last 30 days.
     </p>
 
     <div class="toolbar">
@@ -290,23 +300,11 @@
       <div class="clearfix"></div>
     </div>
 
-    <div id="status" class="status-msg">Loading index.json...</div>
+    <div id="status" class="status-msg">Loading...</div>
     <div id="resource-grid" class="grid"></div>
+    <div id="months" class="months"></div>
   </div>
 
-  <script id="fallback-index-json" type="application/json">
-    [
-      {
-        "id": "res-01",
-        "title": "Spatial Audio Reference Guide",
-        "summary": "Acoustic room modeling, HRTF impulse notes, and binaural mixing presets.",
-        "url": "#spatial-audio",
-        "category": "Guides",
-        "tags": ["audio", "acoustics", "reference"],
-        "updatedAt": "2026-11-18"
-      }
-    ]
-  </script>
   <script src="./resource-directory.min.js"></script>
 </body>
 </html>

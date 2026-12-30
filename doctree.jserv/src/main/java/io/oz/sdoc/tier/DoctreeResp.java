@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import io.odysz.anson.AnsonField;
 import io.odysz.semantic.ext.AnDatasetResp;
 import io.oz.sdoc.SDocRef;
+import io.oz.sdoc.htmlsrv.UpdateList;
 import io.oz.sdoc.puck.PuckNode;
 
 /**
@@ -37,11 +38,20 @@ public class DoctreeResp extends AnDatasetResp {
 	/** for {@link DoctreeReq.A#page}: the story's page, see io.oz.sdoc.puck.StoryPages#page() */
 	public PuckNode page;
 
+	/** for {@link DoctreeReq.A#updateList} */
+	public UpdateList updates;
+
 	public DoctreeResp() { }
 
 	/** for {@link DoctreeReq.A#page} */
 	public DoctreeResp page(PuckNode page) {
 		this.page = page;
+		return this;
+	}
+
+	/** for {@link DoctreeReq.A#updateList} */
+	public DoctreeResp updates(UpdateList l) {
+		this.updates = l;
 		return this;
 	}
 

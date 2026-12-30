@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -24,8 +25,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -37,6 +36,7 @@ import org.eclipse.jetty.ee10.servlet.ServletHolder;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.util.component.LifeCycle;
 
+import io.odysz.anson.Anson;
 import io.odysz.common.EnvPath;
 import io.odysz.common.Radix32;
 import io.odysz.common.Utils;
@@ -80,9 +80,10 @@ import jakarta.servlet.http.HttpServletResponse;
  * (sooner after a failure, e.g. the synode isn't started yet): the paths are restored with
  * the synode's records.
  * 
- * <p>The docs are listed at the url root, e. g. /pub/ or /pub/index.html, by {@link ResIndex}:
- * the page is written for each request, of {@link #listed()}, the local folders matched with
- * the synode's docs, or all the local folders if the synode isn't reachable.</p>
+ * <p>The docs are listed by update-portal's page, /{@link #updateFolder}/ in the web root, which asks the
+ * port {@link UpdatesTier} for the {@link UpdateList}: the first page is index.json, written here of
+ * {@link #published} whenever a doc is deployed or removed, and once a day ({@link #writeUpdates()});
+ * an older month is the synode's, {@link #queryUpdates(String)}.</p>
  * 
  * @since 0.2.1
  */
@@ -110,12 +111,16 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 	/** time of the next polling, ms */
 	long nextpoll;
 
-	/** the index page asks the synode again if it's asked longer ago than this, ms */
-	static final long indexFresh = 30000;
-	/** time of the index page's last asking the synode, ms */
-	long indexAsked;
-	/** the synode's last answer to the index page, [pubpath, doc]; null: it can't be reached */
-	HashMap<String, SDocRef> indexDocs;
+	/**
+	 * update-portal's folder in the web root (the configured path "/*"), e.g. web-dist/update/,
+	 * packed by jserv-album's tasks.py of semantic-doc/update-portal/dist
+	 * @since 0.1.8
+	 */
+	public static final String updateFolder = "update";
+	/** {@link UpdateList}, the first page, e.g. web-dist/update/index.json; null: no web root configured */
+	Path updates;
+	/** the day {@link #updates} was written, yyyy-MM-dd; its 30 days move a day later */
+	String updatesDay;
 
 	/** [pubpath, published doc] */
 	HashMap<String, SDocRef> published = new HashMap<String, SDocRef>();
@@ -168,12 +173,8 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 	 * Not there: warned, the published stories show nothing.
 	 */
 	void installViewer(WebConfig wcfg) throws IOException {
-		Path src = null;
-		if (wcfg.paths != null)
-			for (StaticResource p : wcfg.paths)
-				if (p != null && eq("/*", p.path) && !isblank(p.resource))
-					src = Paths.get(EnvPath.decodeUri(Paths.get(".").toAbsolutePath().toString(), p.resource))
-							.normalize().resolve(StoryShell.viewer);
+		Path web = webroot(wcfg);
+		Path src = web == null ? null : web.resolve(StoryShell.viewer);
 
 		if (src == null || !Files.isDirectory(src)) {
 			Utils.warn("[ResPathsTier] No viewer of stories in %s (the web pages' build, e.g. album-web's web-dist/%s): published stories show nothing.",
@@ -196,6 +197,18 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 			}
 		}
 		Utils.logi("[ResPathsTier] The viewer of stories, %s file(s), %s -> %s", copied.size(), from, dst);
+	}
+
+	/**
+	 * @return the web root, the configured path "/*"'s folder, e.g. web-dist; null: not configured
+	 * @since 0.1.8
+	 */
+	static Path webroot(WebConfig wcfg) {
+		if (wcfg.paths != null)
+			for (StaticResource p : wcfg.paths)
+				if (p != null && eq("/*", p.path) && !isblank(p.resource))
+					return Paths.get(EnvPath.decodeUri(Paths.get(".").toAbsolutePath().toString(), p.resource)).normalize();
+		return null;
 	}
 
 	void start(WebConfig wcfg, Server server) throws IOException {
@@ -224,6 +237,13 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 		// the stories' resources, kept when restarted (the staging folder is not), not served
 		storyMedia = new StoryMedia(resroot.resolveSibling(resroot.getFileName() + ".res"), pubroot);
 
+		// update-portal's list, kept when restarted, rewritten as the docs are deployed
+		Path web = webroot(wcfg);
+		if (web == null)
+			Utils.warn("[ResPathsTier] No web root (the configured path \"/*\"): /%s/ isn't updated, and /%s/ is redirected there.",
+					updateFolder, pubroot);
+		else updates = web.resolve(updateFolder).resolve("index.json");
+
 		AnsonMsg.understandPorts(port);
 
 		// 1. this port, in the configured context ("/")
@@ -237,11 +257,14 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 		holder.setInitParameter("dirAllowed", String.valueOf(res.allowDir));
 		ctx0.addServlet(holder, "/" + pubroot + "/*");
 
-		// 2.1 the index page of the published docs, written whenever the root or its index.html
-		// is requested: exact paths, matched before "/pub/*"
-		ServletHolder index = new ServletHolder("respaths-index", new ResIndex(this));
-		for (String path : new String[] {"", "/", "/index.html"})
-			ctx0.addServlet(index, "/" + pubroot + path);
+		// 2.1 the update list's port, for update-portal's page, if html-service has it (HtmlPort.updates)
+		try {
+			IPort up = port.valof(UpdatesTier.port);
+			ctx0.addServlet(new ServletHolder(new UpdatesTier(up, this)), "/" + up.url());
+		} catch (SemanticException e) {
+			Utils.warn("[ResPathsTier] No port %s of html-service: the update list isn't served. %s",
+					UpdatesTier.port, e.getMessage());
+		}
 
 		// the stories' resources kept from before a restart
 		storyMedia.report();
@@ -336,6 +359,60 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 	}
 
 	/**
+	 * Query the local synode for an older month's update list, {@link DoctreeReq.A#updateList}.
+	 * @param month e.g. "2026-10"
+	 * @return the month's list
+	 * @throws IOException the synode isn't reachable
+	 * @throws SemanticException the synode refused
+	 * @since 0.1.8
+	 */
+	UpdateList queryUpdates(String month) throws Exception {
+		if (isblank(synode))
+			throw new SemanticException("The synode's jserv root, WebConfig (html-service.json)/dynaResource.syn_jserv, is not configured.");
+
+		DoctreeReq q = new DoctreeReq().month(month);
+		q.a(DoctreeReq.A.updateList);
+		DoctreeResp resp = (DoctreeResp) new HttpServClient()
+				.post(synport.url(synode), new AnsonMsg<DoctreeReq>(synport).body(q))
+				.body(0);
+		return resp.updates == null ? new UpdateList() : resp.updates;
+	}
+
+	/**
+	 * @return the first page of {@link UpdateList}, index.json ({@link #updates}) as written; if it can't be
+	 * read, of the docs deployed ({@link #published})
+	 * @since 0.1.8
+	 */
+	synchronized UpdateList updates() {
+		if (updates != null && Files.isRegularFile(updates))
+			try {
+				return (UpdateList) Anson.fromJson(Files.readString(updates, StandardCharsets.UTF_8));
+			} catch (Exception e) {
+				Utils.warn("[ResPathsTier] Can't read %s. %s: %s", updates, e.getClass().getName(), e.getMessage());
+			}
+		return UpdateList.of(published.values(), null, LocalDate.now());
+	}
+
+	/**
+	 * Write update-portal's index.json, {@link #updates}, the first page of {@link UpdateList}, of the
+	 * docs deployed ({@link #published}), via a temporary file. Failing is warned: the docs are served.
+	 * @since 0.1.8
+	 */
+	synchronized void writeUpdates() {
+		if (updates == null) return;
+		LocalDate today = LocalDate.now();
+		try {
+			Files.createDirectories(updates.getParent());
+			Path tmp = Files.createTempFile(updates.getParent(), "index-", ".json.tmp");
+			Files.writeString(tmp, UpdateList.of(published.values(), null, today).toBlock(), StandardCharsets.UTF_8);
+			Files.move(tmp, updates, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			updatesDay = today.toString();
+		} catch (Exception e) {
+			Utils.warn("[ResPathsTier] Can't write %s. %s: %s", updates, e.getClass().getName(), e.getMessage());
+		}
+	}
+
+	/**
 	 * The resource report, e.g. logged by html-service (io.oz.srv.HtmlServer) once the server is started:
 	 * the url root and its folder, the polling, the docs' folders served (kept from before a restart, or
 	 * deployed since), and the paths deployed by the synode's records ({@link #paths()}), which are none
@@ -421,98 +498,19 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 	}
 
 	/**
-	 * The docs list, the folders here, in {@link #resroot}, matched with the synode's
-	 * published docs ({@link #queryPublishs()}, asked not more often than per
-	 * {@link #indexFresh}) for the packages' titles and creators. A folder the synode doesn't publish
-	 * is not listed; it's removed by the next refresh. If the synode can't be reached, all the folders
-	 * are listed, as they are still served, each with the title of its index.html.
-	 * Nothing is changed here: paths are only deployed or removed by the synode's requests and
-	 * the polling ({@link #reconcile(ArrayList)}).
-	 * 
-	 * @return a new list of the packages' headers, each with pubpath, title and creator
-	 */
-	ArrayList<SDocRef> listed() {
-		boolean ask;
-		synchronized (this) {
-			long now = System.currentTimeMillis();
-			ask = now - indexAsked >= indexFresh;
-			if (ask) indexAsked = now;
-		}
-
-		if (ask) {
-			HashMap<String, SDocRef> docs = null;
-			try {
-				docs = new HashMap<String, SDocRef>();
-				for (SDocRef d : queryPublishs().docs)
-					if (!isblank(d.pubpath))
-						docs.put(d.pubpath, d);
-			} catch (Exception e) {
-				docs = null;
-				Utils.warn("[ResPathsTier] Listing the local docs, as the synode can't be asked. %s: %s",
-						e.getClass().getName(), e.getMessage());
-			}
-			synchronized (this) { indexDocs = docs; }
-		}
-
-		synchronized (this) {
-			ArrayList<SDocRef> docs = new ArrayList<SDocRef>();
-			try (DirectoryStream<Path> dirs = Files.newDirectoryStream(resroot, Files::isDirectory)) {
-				for (Path d : dirs) {
-					if (StoryShell.viewer.equals(d.getFileName().toString()))
-						continue;
-					String path = pubroot + "/" + d.getFileName();
-					SDocRef doc = indexDocs != null ? indexDocs.get(path) : published.get(path);
-					if (doc == null && indexDocs != null)
-						continue;
-
-					SDocRef inf = new SDocRef(doc == null ? null : doc.docId,
-							doc == null ? htmltitle(d.resolve("index.html")) : doc.title,
-							doc == null ? null : doc.creator);
-					inf.pubpath = path;
-					docs.add(inf);
-				}
-			} catch (IOException e) {
-				Utils.warn("[ResPathsTier] Can't list %s: %s", resroot, e.getMessage());
-			}
-			return docs;
-		}
-	}
-
-	static final Pattern regTitle = Pattern.compile("<title[^>]*>(.*?)</title>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-
-	/**
-	 * @param html a html file
-	 * @return the text of its title element (in the first 64k), without Sphinx's project
-	 * suffix (" &amp;#8212; semantic-doc documentation"); null if there isn't one
-	 */
-	static String htmltitle(Path html) {
-		byte[] head = new byte[65536];
-		try (InputStream in = Files.newInputStream(html)) {
-			int len = in.readNBytes(head, 0, head.length);
-			Matcher m = regTitle.matcher(new String(head, 0, len, StandardCharsets.UTF_8));
-			if (!m.find())
-				return null;
-			String t = m.group(1).replaceAll("\\s+", " ").replaceAll(" (&#8212;|\u2014) .* documentation$", "").trim();
-			t = t.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
-			return isblank(t) ? null : t;
-		} catch (IOException e) {
-			return null;
-		}
-	}
-
-	/**
 	 * Make context paths the same as the published docs: deploy the new and the rebuilt, remove the
 	 * others.
 	 * @param resp the synode's answer: respubs, all the published docs, each with its pubpath
 	 */
 	synchronized void reconcile(DoctreeResp resp) throws Exception {
 		HashSet<String> pubs = new HashSet<String>();
+		boolean changed = false;
 		for (SDocRef doc : resp.docs) {
 			if (isblank(doc.pubpath))
 				continue;
 			pubs.add(doc.pubpath);
 			try {
-				deploy(doc, false);
+				changed |= deploy(doc, false);
 				// a story's resources, written if changed, e.g. a media synchronized since
 				if (eq(SDocRef.Kind.story, doc.mime))
 					storyMedia.write(doc);
@@ -525,7 +523,7 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 
 		for (String path : paths())
 			if (!pubs.contains(path))
-				undeploy(path);
+				changed |= undeploy(path);
 
 		// folders kept from before a restart, of docs no longer published
 		try (DirectoryStream<Path> dirs = Files.newDirectoryStream(resroot, Files::isDirectory)) {
@@ -542,6 +540,10 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 		}
 		storyMedia.report();
 		Utils.logi("%s", resources());
+
+		// also a day later: the first page's 30 days move
+		if (changed || !LocalDate.now().toString().equals(updatesDay))
+			writeUpdates();
 	}
 
 	/** @return the request's docs, with pubpaths */
@@ -555,6 +557,7 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 					storyMedia.write(doc);
 				docs.add(doc);
 			}
+		writeUpdates();
 		return docs;
 	}
 
@@ -562,6 +565,7 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 		if (req.respubs != null)
 			for (SDocRef doc : req.respubs)
 				undeploy(doc.pubpath);
+		writeUpdates();
 	}
 
 	/**
@@ -570,14 +574,19 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 	 * 
 	 * @param force false: a published doc is replaced only if rebuilt, i. e. {@link SDocRef#builtAt}
 	 * or {@link SDocRef#htmlUri} changed; true: always, as the synode asked for it.
+	 * @return true: the update list changes, i.e. deployed, or a published doc's texts in the list
+	 * changed (title etc., {@link #sameListing(SDocRef, SDocRef)}); false: nothing changed
 	 */
-	void deploy(SDocRef doc, boolean force) throws Exception {
+	boolean deploy(SDocRef doc, boolean force) throws Exception {
 		if (isblank(doc.pubpath))
 			doc.pubpath = getCtxUrlPath(doc);
 
 		SDocRef old = published.get(doc.pubpath);
-		if (!force && old != null && eq(old.builtAt, doc.builtAt) && eq(old.htmlUri, doc.htmlUri))
-			return;
+		if (!force && old != null && eq(old.builtAt, doc.builtAt) && eq(old.htmlUri, doc.htmlUri)) {
+			// not redeployed, but listed with the doc's texts, e.g. a title changed
+			published.put(doc.pubpath, doc);
+			return !sameListing(old, doc);
+		}
 
 		Path dir = folder(doc.pubpath);
 
@@ -603,15 +612,27 @@ public class ResPathsTier extends ServPort6<HtmlPubReq> implements IResUpdater {
 		// published.put(doc.pubpath, new DynaPublish(doc));
 		published.put(doc.pubpath, doc);
 		Utils.logi("[ResPathsTier] published /%s <- %s", doc.pubpath, doc.htmlUri);
+		return true;
 	}
 
-	void undeploy(String pubpath) throws Exception {
+	/**
+	 * @return true: the two are listed the same in the {@link UpdateList}
+	 * @since 0.1.8
+	 */
+	static boolean sameListing(SDocRef a, SDocRef b) {
+		return eq(a.title, b.title) && eq(a.subtitle, b.subtitle) && eq(a.creator, b.creator)
+			&& eq(a.cover, b.cover) && eq(a.mime, b.mime) && eq(a.committedAt, b.committedAt);
+	}
+
+	/** @return true: removed; false: not published */
+	boolean undeploy(String pubpath) throws Exception {
 		if (published.remove(pubpath) == null)
-			return;
+			return false;
 
 		retire(folder(pubpath));
 		storyMedia.remove(pubpath);
 		Utils.logi("[ResPathsTier] removed /%s", pubpath);
+		return true;
 	}
 
 	/**

@@ -7,6 +7,7 @@ import static io.odysz.common.LangExt.isblank;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 
 import javax.servlet.ServletException;
@@ -28,6 +29,7 @@ import io.odysz.semantics.IUser;
 import io.odysz.semantics.x.SemanticException;
 import io.odysz.transact.x.TransException;
 import io.odysz.semantic.meta.DocRef;
+import io.oz.sdoc.htmlsrv.UpdateList;
 import io.oz.sdoc.DocRes;
 import io.oz.syn.SyndomContext;
 import io.oz.sdoc.SDocRef;
@@ -214,7 +216,7 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 		try {
 			// the local html-service's query: no session, localhost only
 			DoctreeReq req = msg.body(0);
-			if (req != null && DoctreeReq.A.published.equals(req.a())) {
+			if (req != null && (DoctreeReq.A.published.equals(req.a()) || DoctreeReq.A.updateList.equals(req.a()))) {
 				if (InetAddress.getByName(msg.addr()).isLoopbackAddress())
 					write(resp, handle(req, robot));
 				else
@@ -277,6 +279,8 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 				rsp = savePage(req, usr);
 			else if (DoctreeReq.A.published.equals(a))
 				rsp = published();
+			else if (DoctreeReq.A.updateList.equals(a))
+				rsp = updateList(req);
 			else
 				throw new SemanticException("Doc-tree tier: request.a, %s, can not be handled.", a);
 
@@ -417,6 +421,16 @@ public class DoctreeTier extends ServPort<DoctreeReq> {
 			if (isblank(d.synoder))
 				d.synoder = synode;
 		return new DoctreeResp().docs(pubs);
+	}
+
+	/**
+	 * r/updates: the published pages' update list, the first page, or req.month's → updates
+	 * @since 0.1.8
+	 */
+	DoctreeResp updateList(DoctreeReq req) throws Exception {
+		if (req.month != null && !req.month.matches("\\d{4}-\\d{2}"))
+			throw new SemanticException("Doc-tree tier: month must be yyyy-MM, but is %s.", req.month);
+		return new DoctreeResp().updates(UpdateList.of(published().docs, req.month, LocalDate.now()));
 	}
 
 	/** r/stories: the stories' headers → docs (empty if the working copy isn't configured) */

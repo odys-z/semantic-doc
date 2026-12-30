@@ -1,0 +1,38 @@
+{
+  "type": "io.oz.sdoc.htmlsrv.UpdateList",
+  "since": "2026-10-01",
+  "updates": [
+    {
+      "type": "io.oz.sdoc.htmlsrv.UpdateItem",
+      "id": "res-10",
+      "title": "Manifest Validation Rules (October)",
+      "summary": "Required fields, category normalization, and safe string escaping guidelines.",
+      "url": "#manifest-rules",
+      "category": "Specs",
+      "tags": [
+        "json",
+        "validation",
+        "security"
+      ],
+      "image": "../_static/splash.png",
+      "updatedAt": "2026-10-21"
+    },
+    {
+      "type": "io.oz.sdoc.htmlsrv.UpdateItem",
+      "id": "res-11",
+      "title": "Local Dev Server Quickstart (October)",
+      "summary": "Running a lightweight static file server to avoid file:// XHR restrictions.",
+      "url": "#local-server",
+      "category": "Operations",
+      "tags": [
+        "server",
+        "localhost",
+        "workflow"
+      ],
+      "image": "../_static/splash.png",
+      "updatedAt": "2026-10-03"
+    }
+  ],
+  "total": 8,
+  "writtenAt": "2026-12-30 13:20:00"
+}
